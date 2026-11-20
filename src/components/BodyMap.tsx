@@ -1,7 +1,7 @@
 import { VIEW_H, VIEW_W, getLayout, innerId } from '../body'
 import type { BodyType, ElementWork } from '../types'
 import { useT } from '../settingsHooks'
-import { WORK_BY_ID } from '../works'
+import { workColor } from '../works'
 
 interface Props {
   elements: Record<string, ElementWork>
@@ -51,8 +51,8 @@ export default function BodyMap({ elements, onSelect, selected, bodyType, inline
           return (
             <linearGradient key={e.id} id={`g-${e.id}`} x1="0" y1="0" x2="1" y2="1">
               {works.flatMap((w, i) => [
-                <stop key={w + 'a'} offset={`${i * step}%`} stopColor={WORK_BY_ID[w].color} />,
-                <stop key={w + 'b'} offset={`${(i + 1) * step}%`} stopColor={WORK_BY_ID[w].color} />,
+                <stop key={w + 'a'} offset={`${i * step}%`} stopColor={workColor(w)} />,
+                <stop key={w + 'b'} offset={`${(i + 1) * step}%`} stopColor={workColor(w)} />,
               ])}
             </linearGradient>
           )
@@ -71,7 +71,7 @@ export default function BodyMap({ elements, onSelect, selected, bodyType, inline
       {BODY.map((e) => {
         const works = elements[e.id]?.works ?? []
         const damaged = Boolean(elements[e.id]?.damage?.length)
-        const fill = works.length === 0 ? undefined : works.length === 1 ? WORK_BY_ID[works[0]].color : `url(#g-${e.id})`
+        const fill = works.length === 0 ? undefined : works.length === 1 ? workColor(works[0]) : `url(#g-${e.id})`
         const cls = ['bm-el', works.length ? 'bm-marked' : '', damaged && !works.length ? 'bm-damaged' : '', selected === e.id ? 'bm-selected' : ''].join(' ')
         const inlineStyle = { ...INLINE.el, ...(works.length ? INLINE.marked : damaged ? INLINE.damageOnly : {}), ...(fill ? { fill } : {}) }
         return (
@@ -101,7 +101,7 @@ export default function BodyMap({ elements, onSelect, selected, bodyType, inline
               // работы или повреждения с внутренней стороны — маленький квадрат в углу детали
               const inner = elements[innerId(e.id)]
               if (!inner || !(inner.works.length || inner.damage?.length || inner.parts)) return null
-              const color = inner.works.length ? WORK_BY_ID[inner.works[0]].color : inner.damage?.length ? DAMAGE_COLOR : '#888'
+              const color = inner.works.length ? workColor(inner.works[0]) : inner.damage?.length ? DAMAGE_COLOR : '#888'
               const x = e.cx + (e.vertical ? -13 : 14)
               const y = e.cy + (e.vertical ? 12 : -16)
               return (

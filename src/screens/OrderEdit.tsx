@@ -27,7 +27,7 @@ import type { BodyType, ElementWork, Order, Signature, SignatureKind } from '../
 import { checkEmail, checkPlate, checkVin, formatPlate, normalizePlate, normalizeVin } from '../validate'
 import { deleteVideos, orderVideoIds } from '../videos'
 import { decodeVin } from '../vin'
-import { STATUSES, WORKS, WORK_BY_ID, elementTotal, formatMoney, orderTotals } from '../works'
+import { STATUSES, WORKS, workColor, elementTotal, formatMoney, orderTotals } from '../works'
 
 interface Props {
   initial: Order
@@ -439,8 +439,8 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
                     </div>
                     <div className="ws-works">
                       {v.works.map((w) => (
-                        <span key={w} className="chip" style={{ borderColor: WORK_BY_ID[w].color }}>
-                          <span className="swatch" style={{ background: WORK_BY_ID[w].color }} />
+                        <span key={w} className="chip" style={{ borderColor: workColor(w) }}>
+                          <span className="swatch" style={{ background: workColor(w) }} />
                           {t(`work.${w}`)}
                           {v.prices?.[w] ? <span className="chip-price">{formatMoney(v.prices[w])}</span> : null}
                         </span>

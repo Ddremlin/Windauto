@@ -363,6 +363,7 @@ export const be: Record<string, string> = {
   'work.repair': 'Рамонт / рыхтоўка',
   'work.paint_partial': 'Фарбаванне частковае',
   'work.paint_full': 'Фарбаванне поўнае',
+  'work.paint_new': 'Фарбаванне новага элемента',
   'work.polish': 'Паліроўка',
   'work.rr': 'Зняцце / усталёўка',
   'work.plastic': 'Рамонт пластыку',

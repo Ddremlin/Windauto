@@ -363,6 +363,7 @@ export const uk: Record<string, string> = {
   'work.repair': 'Ремонт / рихтування',
   'work.paint_partial': 'Фарбування часткове',
   'work.paint_full': 'Фарбування повне',
+  'work.paint_new': 'Фарбування нового елемента',
   'work.polish': 'Полірування',
   'work.rr': 'Зняття / встановлення',
   'work.plastic': 'Ремонт пластику',

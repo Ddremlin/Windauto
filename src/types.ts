@@ -3,6 +3,7 @@ export type WorkId =
   | 'repair'
   | 'paint_partial'
   | 'paint_full'
+  | 'paint_new'
   | 'polish'
   | 'rr'
   | 'plastic'

@@ -10,7 +10,7 @@ import { isPro } from '../sync'
 import type { Order, Signature } from '../types'
 import { formatDuration } from '../videos'
 import { formatPlate } from '../validate'
-import { WORKS, WORK_BY_ID, elementLabor, elementTotal, formatMoney, fuelLabel, orderTotals } from '../works'
+import { WORKS, workColor, elementLabor, elementTotal, formatMoney, fuelLabel, orderTotals } from '../works'
 import BodyMap, { DAMAGE_COLOR } from './BodyMap'
 import { PlateBadge } from './Plate'
 
@@ -306,7 +306,7 @@ export default function AcceptanceDoc({ order, photoUrls, kind = 'acceptance' }:
                       {v.works.map((w) => (
                         <div key={w} className="doc-work">
                           <span>
-                            <span className="doc-sw" style={{ background: WORK_BY_ID[w].color }} />
+                            <span className="doc-sw" style={{ background: workColor(w) }} />
                             {t(`work.${w}`)}
                           </span>
                           {v.prices?.[w] ? <span>{formatMoney(v.prices[w])}</span> : null}

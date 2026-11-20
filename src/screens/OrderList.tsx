@@ -9,7 +9,7 @@ import TopBar from '../components/TopBar'
 import { useSettings } from '../settingsHooks'
 import type { Order, OrderStatus } from '../types'
 import { formatPlate, normalizePlate } from '../validate'
-import { ACTIVE_STATUSES, STATUSES, WORK_BY_ID, formatMoney, orderTotals } from '../works'
+import { ACTIVE_STATUSES, STATUSES, workColor, formatMoney, orderTotals } from '../works'
 
 type Filter = 'all' | 'active' | OrderStatus
 const FILTER_KEY = 'windauto.listFilter'
@@ -178,7 +178,7 @@ export default function OrderList({ orders, onOpen, onCreate, banner }: Props) {
                 </span>
                 <span className="dots">
                   {workIds.map((w) => (
-                    <span key={w} className="dot" style={{ background: WORK_BY_ID[w].color }} title={t(`work.${w}`)} />
+                    <span key={w} className="dot" style={{ background: workColor(w) }} title={t(`work.${w}`)} />
                   ))}
                 </span>
               </div>

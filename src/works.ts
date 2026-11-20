@@ -12,6 +12,7 @@ export const WORKS: WorkType[] = [
   { id: 'repair', color: '#fb8c00' },
   { id: 'paint_partial', color: '#64b5f6' },
   { id: 'paint_full', color: '#1e50c8' },
+  { id: 'paint_new', color: '#00acc1' },
   { id: 'polish', color: '#43a047' },
   { id: 'rr', color: '#9e9e9e' },
   { id: 'plastic', color: '#8e24aa' },
@@ -21,8 +22,11 @@ export const WORKS: WorkType[] = [
 
 export const WORK_BY_ID = Object.fromEntries(WORKS.map((w) => [w.id, w])) as Record<WorkId, WorkType>
 
+/** Цвет работы; неизвестный вид (из более новой версии приложения) — серый, а не падение */
+export const workColor = (id: string) => WORK_BY_ID[id as WorkId]?.color ?? '#9e9e9e'
+
 // Работы, которые не могут быть отмечены одновременно на одном элементе
-export const EXCLUSIVE: WorkId[][] = [['paint_partial', 'paint_full']]
+export const EXCLUSIVE: WorkId[][] = [['paint_partial', 'paint_full', 'paint_new']]
 
 // Повреждения, которые уже были при приёмке (подписи — damage.<id>)
 export const DAMAGES: DamageId[] = ['scratch', 'dent', 'chip', 'crack', 'rust', 'broken']

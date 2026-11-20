@@ -12,7 +12,7 @@ import { ordersCsv } from '../exportCsv'
 import { downloadBlob } from '../share'
 import { useSyncStatus } from '../sync'
 import type { Settings } from '../settingsStore'
-import { ACTIVE_STATUSES, STATUSES, WORKS, WORK_BY_ID, formatMoney, orderTotals } from '../works'
+import { ACTIVE_STATUSES, STATUSES, WORKS, workColor, formatMoney, orderTotals } from '../works'
 
 interface Props {
   orders: Order[]
@@ -206,7 +206,7 @@ export default function Stats({ orders, onOpen }: Props) {
                 <li key={w.id} title={`${t(`work.${w.id}`)}: ${w.n} · ${formatMoney(w.sum)}`}>
                   <div className="hbar-head">
                     <span>
-                      <span className="swatch" style={{ background: WORK_BY_ID[w.id].color }} /> {t(`work.${w.id}`)}
+                      <span className="swatch" style={{ background: workColor(w.id) }} /> {t(`work.${w.id}`)}
                     </span>
                     <span className="muted">
                       {w.n} · {formatMoney(w.sum)}

@@ -363,6 +363,7 @@ export const en: Record<string, string> = {
   'work.repair': 'Repair / panel beating',
   'work.paint_partial': 'Partial paint',
   'work.paint_full': 'Full paint',
+  'work.paint_new': 'New part paint',
   'work.polish': 'Polishing',
   'work.rr': 'Remove / refit',
   'work.plastic': 'Plastic repair',
