@@ -1,0 +1,610 @@
+From f328ac9a4545db951fc60f8504132aa5530e083a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 3 Dec 2026 11:19:39 +0100
+Subject: [PATCH] =?UTF-8?q?v1.34.0:=20=D1=84=D0=BE=D1=80=D0=BC=D1=83=D0=BB?=
+ =?UTF-8?q?=D0=B0=20=D0=BA=D1=80=D0=B0=D1=81=D0=BA=D0=B8=20=D1=81=20=D1=84?=
+ =?UTF-8?q?=D0=BE=D1=82=D0=BE=20=E2=80=94=20=D1=84=D0=BE=D1=82=D0=BE=20?=
+ =?UTF-8?q?=D1=81=D0=BE=D1=85=D1=80=D0=B0=D0=BD=D1=8F=D0=B5=D1=82=D1=81?=
+ =?UTF-8?q?=D1=8F=20=D0=B2=20=D0=B7=D0=B0=D0=BA=D0=B0=D0=B7=D0=B5,=20?=
+ =?UTF-8?q?=D1=82=D0=B5=D0=BA=D1=81=D1=82=20=D0=BF=D0=BE=20=D0=BE=D0=B1?=
+ =?UTF-8?q?=D1=80=D0=B0=D0=B7=D1=86=D1=83=20=C2=ABQ1234=20-=20412.5=20g.?=
+ =?UTF-8?q?=C2=BB?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Pgvhxb28FFM8oaBhFxayy9
+---
+ package-lock.json               |  2 +-
+ package.json                    |  2 +-
+ server/server.mjs               | 33 ++++++++++--
+ src/components/FormulaBlock.tsx | 89 +++++++++++++++++++++++++++++++++
+ src/components/OrderPanels.tsx  |  1 +
+ src/formula.ts                  | 49 ++++++++++++++++++
+ src/i18n.ts                     | 16 +++++-
+ src/index.css                   |  1 +
+ src/lang-be.ts                  |  8 ++-
+ src/lang-en.ts                  |  8 ++-
+ src/lang-uk.ts                  |  8 ++-
+ src/ocr.ts                      | 55 ++++++++++++++++++++
+ src/photos.ts                   |  2 +-
+ src/screens/OrderEdit.tsx       | 14 ++----
+ src/storage.ts                  |  1 +
+ src/sync.ts                     | 13 +++--
+ src/types.ts                    |  2 +
+ tests/formula.test.ts           | 25 +++++++++
+ 18 files changed, 304 insertions(+), 25 deletions(-)
+ create mode 100644 src/components/FormulaBlock.tsx
+ create mode 100644 src/formula.ts
+ create mode 100644 tests/formula.test.ts
+
+diff --git a/package-lock.json b/package-lock.json
+index 5b6e61d..8936992 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "windauto",
+-  "version": "1.33.0",
++  "version": "1.34.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+diff --git a/package.json b/package.json
+index d251846..0b3538a 100644
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "windauto",
+   "private": true,
+-  "version": "1.33.0",
++  "version": "1.34.0",
+   "type": "module",
+   "scripts": {
+     "dev": "vite",
+diff --git a/server/server.mjs b/server/server.mjs
+index 25a8ddb..2703d0e 100644
+--- a/server/server.mjs
++++ b/server/server.mjs
+@@ -646,7 +646,7 @@ const noteNumber = (o, number) => {
+ const TEXT_FIELDS = ['number', 'status', 'plate', 'plateCountry', 'vin', 'make', 'model', 'year', 'mileage', 'color', 'paintCode',
+   'paintFormula', 'paintNotes', 'bodyType', 'client', 'phone', 'email', 'notes', 'assignee', 'dueDate']
+ const OBJECT_FIELDS = ['elements', 'signatures', 'intake', 'consent', 'booking', 'walkaround', 'walkaroundAfter', 'clientRating', '_ft']
+-const ARRAY_FIELDS = ['reminders', 'extras']
++const ARRAY_FIELDS = ['reminders', 'extras', 'paintFormulaPhotos']
+ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+ /** Текст ошибки или '' */
+ function badOrder(d) {
+@@ -865,6 +865,32 @@ const RECOGNIZE = {
+       additionalProperties: false,
+     },
+   },
++  formula: {
++    prompt:
++      'На фото — формула (рецептура) автомобильной краски: распечатка или экран весов/миксера, наклейка, листок. ' +
++      'Выпиши компоненты по порядку сверху вниз: code — код компонента как напечатан, без пробелов (напр. «Q1234», «9140», «MM10»); ' +
++      'grams — количество в граммах только числом, десятичный разделитель — точка (напр. «412.5»). ' +
++      'Если на распечатке есть и количество компонента, и нарастающий итог (кумулятивный вес) — бери количество самого компонента, не итог. ' +
++      'Строку итога/суммы, названия цвета, даты и прочий текст не включай. ' +
++      'Если формулы на фото нет — lines пустой. confident — false, если что-то читалось с трудом.',
++    schema: {
++      type: 'object',
++      properties: {
++        lines: {
++          type: 'array',
++          items: {
++            type: 'object',
++            properties: { code: { type: 'string' }, grams: { type: 'string' } },
++            required: ['code', 'grams'],
++            additionalProperties: false,
++          },
++        },
++        confident: { type: 'boolean' },
++      },
++      required: ['lines', 'confident'],
++      additionalProperties: false,
++    },
++  },
+   doc: {
+     prompt:
+       'На фото — свидетельство о регистрации автомобиля (польский dowód rejestracyjny или другой документ ЕС ' +
+@@ -1529,11 +1555,12 @@ const routes = {
+     if (!ai) throw new HttpError(503, 'Распознавание не настроено на сервере (нет ANTHROPIC_API_KEY)')
+     aiLimit(u)
+     const { kind, image } = JSON.parse((await readBody(req, MAX_RECOGNIZE)).toString('utf8') || '{}')
+-    if (!Object.hasOwn(RECOGNIZE, kind)) throw new HttpError(400, 'kind: vin, plate или doc')
++    if (!Object.hasOwn(RECOGNIZE, kind)) throw new HttpError(400, 'kind: vin, plate, doc или formula')
+     if (typeof image !== 'string' || !image) throw new HttpError(400, 'Нет фото')
+     try {
+       const out = await recognize(kind, image)
+-      log(`распознавание ${kind}: ${u.login} → ${(kind === 'doc' ? out.vin || out.plate : out.value) ? 'прочитано' : '—'}`)
++      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.lines?.length : out.value
++      log(`распознавание ${kind}: ${u.login} → ${read ? 'прочитано' : '—'}`)
+       return out
+     } catch (e) {
+       if (e instanceof HttpError) throw e
+diff --git a/src/components/FormulaBlock.tsx b/src/components/FormulaBlock.tsx
+new file mode 100644
+index 0000000..cf88b85
+--- /dev/null
++++ b/src/components/FormulaBlock.tsx
+@@ -0,0 +1,89 @@
++import { useRef, useState } from 'react'
++import { recognizeFormula } from '../ocr'
++import { deletePhotos, getPhoto } from '../photos'
++import { useT } from '../settingsHooks'
++import { PhotoStrip } from './Photos'
++
++interface Props {
++  text: string
++  photos: string[]
++  onChange: (patch: { paintFormula?: string; paintFormulaPhotos?: string[] }) => void
++}
++
++// Формула краски: текст + фото. Снятое фото сразу читается в текст по образцу «Q1234 - 412.5 g.»,
++// само фото остаётся в заказе.
++export default function FormulaBlock({ text, photos, onChange }: Props) {
++  const t = useT()
++  const [busy, setBusy] = useState(false)
++  const [message, setMessage] = useState<string | null>(null)
++  // распознавание идёт несколько секунд — берём свежие значения, а не те, что были при нажатии
++  const latest = useRef({ text, photos, onChange })
++  latest.current = { text, photos, onChange }
++
++  const read = async (ids: string[], replace: boolean) => {
++    setBusy(true)
++    setMessage(t('scan.busy'))
++    try {
++      const parts: string[] = []
++      let confident = true
++      for (const id of ids) {
++        const blob = await getPhoto(id)
++        if (!blob) continue
++        const r = await recognizeFormula(blob)
++        if (r.text) parts.push(r.text)
++        confident = confident && r.confident
++      }
++      const found = parts.join('\n')
++      if (!found) return setMessage(t('formula.notFound'))
++      const cur = latest.current.text.trimEnd()
++      latest.current.onChange({ paintFormula: replace || !cur ? found : `${cur}\n${found}` })
++      const n = found.split('\n').length
++      setMessage(confident ? t('formula.done', { n }) : t('formula.check', { n }))
++    } catch {
++      setMessage(t('scan.fail'))
++    } finally {
++      setBusy(false)
++    }
++  }
++
++  const add = (ids: string[]) => {
++    onChange({ paintFormulaPhotos: [...photos, ...ids] })
++    read(ids, false)
++  }
++
++  const remove = (id: string) => {
++    onChange({ paintFormulaPhotos: photos.filter((p) => p !== id) })
++    deletePhotos([id])
++  }
++
++  const reread = () => {
++    if (text.trim() && !confirm(t('formula.replace'))) return
++    read(photos, true)
++  }
++
++  return (
++    <div className="field wide formula">
++      <label className="field-label" htmlFor="paint-formula">{t('order.formula')}</label>
++      <textarea
++        id="paint-formula"
++        rows={Math.max(4, text.split('\n').length + 1)}
++        className="mono"
++        placeholder={t('order.formulaPh')}
++        value={text}
++        onChange={(e) => onChange({ paintFormula: e.target.value })}
++      />
++      <span className="field-label formula-photo-label no-print">{t('formula.photo')}</span>
++      <PhotoStrip ids={photos} onAdd={busy ? undefined : add} onDelete={remove} />
++      {photos.length > 0 && !busy && (
++        <button type="button" className="btn small ghost no-print" onClick={reread}>
++          {t('formula.reread')}
++        </button>
++      )}
++      {(busy || message) && (
++        <p className="hint scan-note">
++          {busy && <span className="spinner small" />} {message}
++        </p>
++      )}
++    </div>
++  )
++}
+diff --git a/src/components/OrderPanels.tsx b/src/components/OrderPanels.tsx
+index 203bb26..68cbf00 100644
+--- a/src/components/OrderPanels.tsx
++++ b/src/components/OrderPanels.tsx
+@@ -317,6 +317,7 @@ const FIELD_LABEL: Record<string, string> = {
+   color: 'order.color',
+   paintCode: 'order.paintCode',
+   paintFormula: 'order.formula',
++  paintFormulaPhotos: 'formula.photo',
+   paintNotes: 'order.paintNotes',
+   bodyType: 'order.body',
+   client: 'order.clientName',
+diff --git a/src/formula.ts b/src/formula.ts
+new file mode 100644
+index 0000000..23ee804
+--- /dev/null
++++ b/src/formula.ts
+@@ -0,0 +1,49 @@
++// Формула краски: строки «компонент — граммы».
++// Вид в карточке (моноширинный шрифт, тире друг под другом):
++//   Q1234 - 412.5 g.
++//   Q567  - 38 g.
++
++export interface FormulaLine {
++  code: string
++  grams: string
++}
++
++const CODE = /^[A-Z]{0,3}\d{2,6}[A-Z]{0,3}$/
++const NUM = /^\d{1,5}(?:[.,]\d{1,3})?$/
++
++/** Граммы: запятая → точка, без лишних нулей в начале */
++export function normGrams(v: string): string {
++  const s = v.trim().replace(',', '.').replace(/^0+(?=\d)/, '')
++  return /^\d+(\.\d+)?$/.test(s) ? s : ''
++}
++
++/** Код компонента: заглавными, без пробелов («q 1234» → «Q1234») */
++export const normCode = (v: string) => v.toUpperCase().replace(/[\s.]+/g, '')
++
++/** Строки формулы в текст по образцу «Qxxxx - xxx g.» с выравниванием тире */
++export function formatFormula(lines: FormulaLine[]): string {
++  const rows = lines
++    .map((l) => ({ code: normCode(l.code), grams: normGrams(l.grams) }))
++    .filter((l) => l.code && l.grams)
++  const width = Math.max(0, ...rows.map((r) => r.code.length))
++  return rows.map((r) => `${r.code.padEnd(width)} - ${r.grams} g.`).join('\n')
++}
++
++/** Разбор сырого текста распознавания (Tesseract на телефоне): код и первое число после него в каждой строке */
++export function parseFormula(text: string): FormulaLine[] {
++  const out: FormulaLine[] = []
++  for (const raw of text.split(/\r?\n/)) {
++    // «Q 1234» — буквы отдельно от цифр; «412,5g» — единица слитно с числом
++    const line = raw
++      .toUpperCase()
++      .replace(/\b([A-Z]{1,3})\s+(\d{2,6})\b/g, '$1$2')
++      .replace(/(\d)\s*(G|GR)\b\.?/g, '$1 ')
++    const tokens = line.split(/[\s|:=;—–-]+/).filter(Boolean)
++    const ci = tokens.findIndex((tk) => CODE.test(tk))
++    if (ci < 0) continue
++    const grams = tokens.slice(ci + 1).find((tk) => NUM.test(tk))
++    if (!grams) continue
++    out.push({ code: tokens[ci], grams })
++  }
++  return out
++}
+diff --git a/src/i18n.ts b/src/i18n.ts
+index 1f5373c..a4bb193 100644
+--- a/src/i18n.ts
++++ b/src/i18n.ts
+@@ -61,7 +61,13 @@ const ru: Dict = {
+   'order.colorPh': 'Серебристый металлик',
+   'order.paintCode': 'Код краски',
+   'order.formula': 'Формула краски',
+-  'order.formulaPh': 'Компонент — количество, г\nнапр.: 9140 — 412.5\n9160 — 38.2',
++  'order.formulaPh': 'Компонент - количество, г\nнапр.: Q1234 - 412.5 g.\nQ567  - 38 g.',
++  'formula.photo': 'Фото формулы',
++  'formula.done': 'Формула прочитана с фото, строк: {n}',
++  'formula.check': 'Прочитано строк: {n} — сверьте с фото',
++  'formula.notFound': 'Формулу на фото прочитать не удалось — введите вручную, фото сохранено',
++  'formula.reread': 'Прочитать формулу с фото',
++  'formula.replace': 'Заменить текст формулы прочитанным с фото?',
+   'order.paintNotes': 'Замечания к цвету',
+   'order.paintNotesPh': 'Отличие оттенка, выгорание, ранее перекрашено…',
+   'scan.button': 'Снять камерой',
+@@ -876,7 +882,13 @@ const pl: Dict = {
+   'order.colorPh': 'Srebrny metalik',
+   'order.paintCode': 'Kod lakieru',
+   'order.formula': 'Receptura lakieru',
+-  'order.formulaPh': 'Składnik — ilość, g\nnp.: 9140 — 412.5\n9160 — 38.2',
++  'order.formulaPh': 'Składnik - ilość, g\nnp.: Q1234 - 412.5 g.\nQ567  - 38 g.',
++  'formula.photo': 'Zdjęcie receptury',
++  'formula.done': 'Receptura odczytana ze zdjęcia, wierszy: {n}',
++  'formula.check': 'Odczytano wierszy: {n} — sprawdź ze zdjęciem',
++  'formula.notFound': 'Nie udało się odczytać receptury — wpisz ręcznie, zdjęcie zapisane',
++  'formula.reread': 'Odczytaj recepturę ze zdjęcia',
++  'formula.replace': 'Zastąpić tekst receptury odczytem ze zdjęcia?',
+   'order.paintNotes': 'Uwagi do koloru',
+   'order.paintNotesPh': 'Różnica odcienia, wyblaknięcie, wcześniej lakierowane…',
+   'scan.button': 'Zrób zdjęcie',
+diff --git a/src/index.css b/src/index.css
+index e2c1f88..6996c22 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -285,6 +285,7 @@ textarea { resize: vertical; }
+ .card-sum { color: var(--text); font-weight: 600; }
+ .seg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+ .formula { margin-top: 10px; }
++.formula-photo-label { margin-top: 8px; }
+ .seg-row.two { grid-template-columns: 1fr 1fr; }
+ .panel h2 + .seg-row { margin-top: 0; }
+ .seg-row + h2 { margin-top: 16px; }
+diff --git a/src/lang-be.ts b/src/lang-be.ts
+index 87c4d08..798fc1f 100644
+--- a/src/lang-be.ts
++++ b/src/lang-be.ts
+@@ -44,7 +44,13 @@ export const be: Record<string, string> = {
+   'order.colorPh': 'Срэбны металік',
+   'order.paintCode': 'Код фарбы',
+   'order.formula': 'Формула фарбы',
+-  'order.formulaPh': 'Кампанент — колькасць, г\nнапр.: 9140 — 412.5\n9160 — 38.2',
++  'order.formulaPh': 'Кампанент - колькасць, г\nнапр.: Q1234 - 412.5 g.\nQ567  - 38 g.',
++  'formula.photo': 'Фота формулы',
++  'formula.done': 'Формула прачытана з фота, радкоў: {n}',
++  'formula.check': 'Прачытана радкоў: {n} — звярыце з фота',
++  'formula.notFound': 'Не ўдалося прачытаць формулу — увядзіце ўручную, фота захавана',
++  'formula.reread': 'Прачытаць формулу з фота',
++  'formula.replace': 'Замяніць тэкст формулы прачытаным з фота?',
+   'order.paintNotes': 'Заўвагі да колеру',
+   'order.paintNotesPh': 'Адрозненне адцення, выгаранне, раней перафарбавана…',
+   'scan.button': 'Зняць камерай',
+diff --git a/src/lang-en.ts b/src/lang-en.ts
+index d78b42d..d4e06ee 100644
+--- a/src/lang-en.ts
++++ b/src/lang-en.ts
+@@ -44,7 +44,13 @@ export const en: Record<string, string> = {
+   'order.colorPh': 'Silver metallic',
+   'order.paintCode': 'Paint code',
+   'order.formula': 'Paint formula',
+-  'order.formulaPh': 'Component — amount, g\ne.g.: 9140 — 412.5\n9160 — 38.2',
++  'order.formulaPh': 'Component - amount, g\ne.g.: Q1234 - 412.5 g.\nQ567  - 38 g.',
++  'formula.photo': 'Formula photo',
++  'formula.done': 'Formula read from photo, lines: {n}',
++  'formula.check': 'Lines read: {n} — check against the photo',
++  'formula.notFound': 'Could not read the formula — type it in, the photo is saved',
++  'formula.reread': 'Read formula from photo',
++  'formula.replace': 'Replace the formula text with the one read from the photo?',
+   'order.paintNotes': 'Colour notes',
+   'order.paintNotesPh': 'Shade difference, fading, previously repainted…',
+   'scan.button': 'Scan with camera',
+diff --git a/src/lang-uk.ts b/src/lang-uk.ts
+index 085a7a5..7a1a0a8 100644
+--- a/src/lang-uk.ts
++++ b/src/lang-uk.ts
+@@ -44,7 +44,13 @@ export const uk: Record<string, string> = {
+   'order.colorPh': 'Сріблястий металік',
+   'order.paintCode': 'Код фарби',
+   'order.formula': 'Формула фарби',
+-  'order.formulaPh': 'Компонент — кількість, г\nнапр.: 9140 — 412.5\n9160 — 38.2',
++  'order.formulaPh': 'Компонент - кількість, г\nнапр.: Q1234 - 412.5 g.\nQ567  - 38 g.',
++  'formula.photo': 'Фото формули',
++  'formula.done': 'Формулу прочитано з фото, рядків: {n}',
++  'formula.check': 'Прочитано рядків: {n} — звірте з фото',
++  'formula.notFound': 'Не вдалося прочитати формулу — введіть вручну, фото збережено',
++  'formula.reread': 'Прочитати формулу з фото',
++  'formula.replace': 'Замінити текст формули прочитаним з фото?',
+   'order.paintNotes': 'Зауваження до кольору',
+   'order.paintNotesPh': 'Відмінність відтінку, вигоряння, раніше перефарбовано…',
+   'scan.button': 'Зняти камерою',
+diff --git a/src/ocr.ts b/src/ocr.ts
+index 06e1c49..02efd3b 100644
+--- a/src/ocr.ts
++++ b/src/ocr.ts
+@@ -1,5 +1,6 @@
+ // Снимок номера или VIN. С общей базой читает сервер (Claude) — точно и с любого ракурса.
+ // Без сервера, без сети или без ключа на сервере — Tesseract на телефоне (модель скачивается один раз).
++import { formatFormula, parseFormula, type FormulaLine } from './formula'
+ import { readPlate, readVin } from './scanText'
+ import { canRecognize, recognize, type Recognized } from './sync'
+ 
+@@ -182,3 +183,57 @@ export async function recognizePhoto(kind: 'vin' | 'plate', file: Blob): Promise
+   }
+   return readOnDevice(kind, file)
+ }
++
++// --- формула краски (распечатка весов / экран миксера / наклейка) ---
++
++export interface ReadFormula {
++  // текст по образцу «Q1234 - 412.5 g.»; пусто — не прочитано
++  text: string
++  lines: number
++  confident: boolean
++}
++
++const FORMULA_PASSES: Pass[] = [
++  { box: FULL, prep: binarize, psm: '6' },
++  { box: FULL, prep: contrast, psm: '6' },
++  { box: FULL, prep: binarize, psm: '4' },
++]
++
++async function readFormulaOnDevice(file: Blob): Promise<FormulaLine[]> {
++  const worker = await engine()
++  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
++  let best: FormulaLine[] = []
++  try {
++    for (const pass of FORMULA_PASSES) {
++      await worker.setParameters({
++        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,-: ',
++        tessedit_pageseg_mode: pass.psm,
++        preserve_interword_spaces: '1',
++      })
++      const canvas = pass.prep(crop(bmp, pass.box, 2000))
++      const { data } = await worker.recognize(canvas)
++      const lines = parseFormula(data.text)
++      if (lines.length > best.length) best = lines
++    }
++  } finally {
++    bmp.close?.()
++  }
++  return best
++}
++
++/** Фото формулы → текст. С Pro читает сервер (Claude), иначе — телефон. */
++export async function recognizeFormula(file: Blob): Promise<ReadFormula> {
++  if (canRecognize()) {
++    try {
++      const r = await recognize('formula', file)
++      const text = formatFormula(r.lines)
++      return { text, lines: text ? text.split('\n').length : 0, confident: r.confident }
++    } catch {
++      // нет сети, старый сервер, нет ключа — читаем на телефоне
++    }
++  }
++  const lines = await readFormulaOnDevice(file)
++  const text = formatFormula(lines)
++  // Tesseract без проверки по смыслу — всегда просим сверить
++  return { text, lines: text ? text.split('\n').length : 0, confident: false }
++}
+diff --git a/src/photos.ts b/src/photos.ts
+index 320ecee..708ac8e 100644
+--- a/src/photos.ts
++++ b/src/photos.ts
+@@ -59,7 +59,7 @@ export async function deletePhotos(ids: string[]) {
+ export const elementPhotoIds = (e: ElementWork | undefined): string[] => [...(e?.photos ?? []), ...(e?.photosAfter ?? [])]
+ 
+ export function orderPhotoIds(o: Order): string[] {
+-  return Object.values(o.elements).flatMap(elementPhotoIds)
++  return [...(o.paintFormulaPhotos ?? []), ...Object.values(o.elements).flatMap(elementPhotoIds)]
+ }
+ 
+ // небольшой кэш object URL, чтобы миниатюры не мигали при перерисовке
+diff --git a/src/screens/OrderEdit.tsx b/src/screens/OrderEdit.tsx
+index c07e7c1..ee9eff6 100644
+--- a/src/screens/OrderEdit.tsx
++++ b/src/screens/OrderEdit.tsx
+@@ -15,6 +15,7 @@ import { ConsentBlock, ContactActions, ExtrasPanel, HistoryPanel, IntakePanel, R
+ import { PhotoStrip } from '../components/Photos'
+ import { PlateInput } from '../components/Plate'
+ import { useDocScan, useScan } from '../components/Scan'
++import FormulaBlock from '../components/FormulaBlock'
+ import ShareSheet from '../components/ShareSheet'
+ import VoiceFab from '../components/VoiceFab'
+ import { WalkaroundPanel } from '../components/Walkaround'
+@@ -39,7 +40,7 @@ interface Props {
+ 
+ const hasContent = (o: Order) =>
+   Boolean(
+-    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.extras?.length || o.assignee || o.dueDate || o.booking ||
++    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintFormula || o.paintFormulaPhotos?.length || o.paintNotes || o.extras?.length || o.assignee || o.dueDate || o.booking ||
+       Object.keys(o.elements).length || Object.keys(o.signatures).length || o.intake.items.length || o.intake.fuel !== undefined,
+   )
+ 
+@@ -315,16 +316,7 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props)
+             <Field label={t('order.color')} placeholder={t('order.colorPh')} {...field('color')} />
+             <Field label={t('order.paintCode')} placeholder="LA7W / 9102" upper mono {...field('paintCode')} />
+           </div>
+-          <label className="field wide formula">
+-            <span className="field-label">{t('order.formula')}</span>
+-            <textarea
+-              rows={4}
+-              className="mono"
+-              placeholder={t('order.formulaPh')}
+-              value={order.paintFormula}
+-              onChange={(e) => update({ paintFormula: e.target.value })}
+-            />
+-          </label>
++          <FormulaBlock text={order.paintFormula} photos={order.paintFormulaPhotos ?? []} onChange={update} />
+           <label className="field wide formula">
+             <span className="field-label">{t('order.paintNotes')}</span>
+             <textarea
+diff --git a/src/storage.ts b/src/storage.ts
+index 6cde750..f9eeef1 100644
+--- a/src/storage.ts
++++ b/src/storage.ts
+@@ -21,6 +21,7 @@ export function migrate(o: Partial<Order>): Order {
+   m.signatures = { ...(o.signatures ?? {}) }
+   m.elements = { ...(o.elements ?? {}) }
+   if (o.extras && !Array.isArray(o.extras)) delete m.extras
++  if (o.paintFormulaPhotos && !Array.isArray(o.paintFormulaPhotos)) delete m.paintFormulaPhotos
+   if (!STATUSES_ALL.includes(m.status)) m.status = 'new'
+   return m
+ }
+diff --git a/src/sync.ts b/src/sync.ts
+index 4fe8b31..0e7bb73 100644
+--- a/src/sync.ts
++++ b/src/sync.ts
+@@ -679,7 +679,7 @@ export async function totpDisable(password: string, code: string) {
+ }
+ 
+ // --- распознавание VIN / номера / техпаспорта по фото (на сервере, через Claude) ---
+-export type ScanKind = 'vin' | 'plate' | 'doc'
++export type ScanKind = 'vin' | 'plate' | 'doc' | 'formula'
+ 
+ export interface Recognized {
+   value: string
+@@ -698,6 +698,12 @@ export interface RecognizedDoc {
+   confident: boolean
+ }
+ 
++// формула краски: компонент и граммы, как на фото
++export interface RecognizedFormula {
++  lines: { code: string; grams: string }[]
++  confident: boolean
++}
++
+ /** Подключены к общей базе */
+ export const isConnected = () => Boolean(state.token)
+ /** Компания с Pro: ИИ и фото/видео на сервере */
+@@ -768,8 +774,9 @@ async function toJpegBase64(file: Blob, maxSide = 1600): Promise<string> {
+ 
+ export async function recognize(kind: 'vin' | 'plate', file: Blob): Promise<Recognized>
+ export async function recognize(kind: 'doc', file: Blob): Promise<RecognizedDoc>
+-export async function recognize(kind: ScanKind, file: Blob): Promise<Recognized | RecognizedDoc> {
+-  const image = await toJpegBase64(file, kind === 'doc' ? 2000 : 1600)
++export async function recognize(kind: 'formula', file: Blob): Promise<RecognizedFormula>
++export async function recognize(kind: ScanKind, file: Blob): Promise<Recognized | RecognizedDoc | RecognizedFormula> {
++  const image = await toJpegBase64(file, kind === 'doc' || kind === 'formula' ? 2000 : 1600)
+   return api('/api/recognize', { method: 'POST', body: JSON.stringify({ kind, image }) })
+ }
+ 
+diff --git a/src/types.ts b/src/types.ts
+index b45ecda..0493c13 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -141,6 +141,8 @@ export interface Order {
+   color: string
+   paintCode: string
+   paintFormula: string
++  // фото формулы (распечатка весов, экран миксера) — id в хранилище фото
++  paintFormulaPhotos?: string[]
+   paintNotes: string
+   bodyType: BodyType
+   client: string
+diff --git a/tests/formula.test.ts b/tests/formula.test.ts
+new file mode 100644
+index 0000000..57a79b8
+--- /dev/null
++++ b/tests/formula.test.ts
+@@ -0,0 +1,25 @@
++import assert from 'node:assert/strict'
++import { test } from 'node:test'
++import { formatFormula, parseFormula } from '../src/formula'
++
++test('формула: образец «Qxxxx - xxx g.» с тире друг под другом', () => {
++  const text = formatFormula([
++    { code: 'q 1234', grams: '412,5' },
++    { code: 'Q567', grams: '38' },
++    { code: '', grams: '5' },
++  ])
++  assert.equal(text, 'Q1234 - 412.5 g.\nQ567  - 38 g.')
++})
++
++test('формула: разбор текста с распечатки весов', () => {
++  const raw = 'MIX 1.0 L\nQ 1234   Black   412,5g   412.5\nQ567 - 38 g 450.5\nTOTAL 450.5\n'
++  assert.deepEqual(parseFormula(raw), [
++    { code: 'Q1234', grams: '412,5' },
++    { code: 'Q567', grams: '38' },
++  ])
++  assert.equal(formatFormula(parseFormula(raw)), 'Q1234 - 412.5 g.\nQ567  - 38 g.')
++})
++
++test('формула: числовые коды компонентов', () => {
++  assert.equal(formatFormula(parseFormula('9140 — 412.5\n9160 — 38.2')), '9140 - 412.5 g.\n9160 - 38.2 g.')
++})
+-- 
+2.43.0
+
