@@ -36,7 +36,7 @@ export function newOrder(): Order {
     updatedAt: now,
     status: 'new',
     plate: '', plateCountry: 'PL', vin: '', make: '', model: '', year: '', mileage: '',
-    color: '', paintCode: '', paintFormula: '', paintNotes: '',
+    color: '', paintCode: '', paintFormula: '', paintUndercoat: '', paintNotes: '',
     bodyType: 'sedan',
     client: '', phone: '', email: '', notes: '',
     assignee: '', dueDate: '', discount: 0,

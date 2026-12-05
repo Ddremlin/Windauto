@@ -7,7 +7,7 @@ import { deleteVideos, getLocalVideo, markRemoteVideoSource, orderVideoIds, vide
 import { applyRemoteShared, getSettings, hasShared, onSharedChange, pickShared, resetShared, setSharedStamp, type SharedSettings } from './settingsStore'
 import { makeT } from './i18n'
 import { UPDATE_SERVER, isNative, openExternal } from './native'
-import type { FormulaLine } from './formula'
+import type { FormulaLayer, FormulaLine } from './formula'
 import { mergeOrders } from './merge'
 import { getOrders, migrate, onLocalChange, removeOrder, replaceAllOrders, setServerNumbering, upsertOrder } from './storage'
 import type { Order } from './types'
@@ -690,7 +690,12 @@ export interface Recognized {
 
 // техпаспорт (dowód rejestracyjny): пустая строка — поле не прочитано
 export interface RecognizedFormula {
-  lines: FormulaLine[]
+  // слои по порядку нанесения (однослойная краска — один слой)
+  layers?: FormulaLayer[]
+  // ответ сервера 1.34.0 до слоёв
+  lines?: FormulaLine[]
+  // подложка — цвет грунта, если напечатан; пусто — нет
+  undercoat?: string
   confident: boolean
 }
 
@@ -774,11 +779,20 @@ async function toJpegBase64(file: Blob, maxSide = 1600): Promise<string> {
 
 export async function recognize(kind: 'vin' | 'plate', file: Blob): Promise<Recognized>
 export async function recognize(kind: 'doc', file: Blob): Promise<RecognizedDoc>
-export async function recognize(kind: 'formula', file: Blob): Promise<RecognizedFormula>
-export async function recognize(kind: ScanKind, file: Blob): Promise<Recognized | RecognizedDoc | RecognizedFormula> {
-  const image = await toJpegBase64(file, kind === 'doc' || kind === 'formula' ? 2000 : 1600)
+export async function recognize(kind: 'formula', file: Blob[]): Promise<RecognizedFormula>
+export async function recognize(kind: ScanKind, file: Blob | Blob[]): Promise<Recognized | RecognizedDoc | RecognizedFormula> {
+  const maxSide = kind === 'doc' || kind === 'formula' ? 2000 : 1600
+  // формула: все фото одной краски сразу — слои бывают на разных распечатках
+  if (Array.isArray(file)) {
+    const images = await Promise.all(file.map((f) => toJpegBase64(f, maxSide)))
+    return api('/api/recognize', { method: 'POST', body: JSON.stringify({ kind, images }) })
+  }
+  const image = await toJpegBase64(file, maxSide)
   return api('/api/recognize', { method: 'POST', body: JSON.stringify({ kind, image }) })
 }
+
+/** Сколько фото формулы сервер читает за раз (server.mjs RECOGNIZE.formula.maxImages) */
+export const FORMULA_MAX_PHOTOS = 4
 
 // --- голосовой ввод: распознанный телефоном текст → поля заказа (Claude на сервере) ---
 export interface VoiceElement {

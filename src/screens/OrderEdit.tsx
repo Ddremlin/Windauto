@@ -40,7 +40,7 @@ interface Props {
 
 const hasContent = (o: Order) =>
   Boolean(
-    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.paintFormula || o.paintFormulaPhotos?.length || o.extras?.length || o.assignee || o.dueDate || o.booking ||
+    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.paintFormula || o.paintFormulaPhotos?.length || o.paintUndercoat || o.extras?.length || o.assignee || o.dueDate || o.booking ||
       Object.keys(o.elements).length || Object.keys(o.signatures).length || o.intake.items.length || o.intake.fuel !== undefined,
   )
 
@@ -101,7 +101,7 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
   }
 
   const field = (key: keyof Order) => ({
-    value: order[key] as string,
+    value: (order[key] as string | undefined) ?? '',
     onChange: (v: string) => update({ [key]: v } as Partial<Order>),
   })
 
@@ -325,6 +325,7 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
           <div className="grid">
             <Field label={t('order.color')} placeholder={t('order.colorPh')} {...field('color')} />
             <Field label={t('order.paintCode')} placeholder="LA7W / 9102" upper mono {...field('paintCode')} />
+            <Field label={t('order.undercoat')} placeholder={t('order.undercoatPh')} mono {...field('paintUndercoat')} />
           </div>
           <label className="field wide formula">
             <span className="field-label">{t('order.formula')}</span>
@@ -339,8 +340,9 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
           <FormulaPhotos
             ids={order.paintFormulaPhotos ?? []}
             text={order.paintFormula}
+            undercoat={order.paintUndercoat ?? ''}
             onPhotos={(ids) => update({ paintFormulaPhotos: ids.length ? ids : undefined })}
-            onText={(paintFormula) => update({ paintFormula })}
+            onRead={(patch) => update(patch)}
           />
           <label className="field wide formula">
             <span className="field-label">{t('order.paintNotes')}</span>

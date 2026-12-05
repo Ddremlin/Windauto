@@ -15,6 +15,7 @@ export type TextField =
   | 'mileage'
   | 'color'
   | 'paintCode'
+  | 'paintUndercoat'
   | 'client'
   | 'phone'
   | 'email'
@@ -37,6 +38,7 @@ const LABELS: [TextField, string[]][] = [
   ['mileage', ['пробег', 'przebieg', 'mileage', 'km']],
   ['color', ['цвет', 'kolor', 'color', 'colour']],
   ['paintCode', ['код краски', 'kod lakieru', 'kod koloru', 'paint code']],
+  ['paintUndercoat', ['подложка', 'цвет грунта', 'грунт', 'podkład', 'kolor podkładu', 'undercoat', 'primer']],
   ['client', ['клиент', 'владелец', 'имя', 'фио', 'заказчик', 'klient', 'właściciel', 'imię i nazwisko', 'imię', 'nazwisko', 'firma', 'client', 'owner', 'name']],
   ['phone', ['телефон', 'тел', 'моб', 'telefon', 'tel', 'kom', 'phone']],
   ['email', ['email', 'e-mail', 'почта', 'эл почта', 'mail']],

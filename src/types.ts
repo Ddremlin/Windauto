@@ -143,6 +143,8 @@ export interface Order {
   paintFormula: string
   // фото формулы (распечатка весов, этикетка) — по ним заполняется paintFormula
   paintFormulaPhotos?: string[]
+  // подложка — цвет грунта под краску (SG03, G5, «светло-серый»…)
+  paintUndercoat?: string
   paintNotes: string
   bodyType: BodyType
   client: string

@@ -232,6 +232,7 @@ export const VOICE_FIELD_LABEL: Record<string, string> = {
   mileage: 'order.mileage',
   color: 'order.color',
   paintCode: 'order.paintCode',
+  paintUndercoat: 'order.undercoat',
   paintNotes: 'order.paintNotes',
   client: 'order.clientName',
   phone: 'order.phone',

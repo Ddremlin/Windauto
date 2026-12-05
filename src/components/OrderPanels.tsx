@@ -317,6 +317,7 @@ const FIELD_LABEL: Record<string, string> = {
   color: 'order.color',
   paintCode: 'order.paintCode',
   paintFormula: 'order.formula',
+  paintUndercoat: 'order.undercoat',
   paintNotes: 'order.paintNotes',
   bodyType: 'order.body',
   client: 'order.clientName',

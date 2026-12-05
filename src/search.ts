@@ -51,7 +51,7 @@ const plateKey = (o: Pick<Order, 'plate'>) => normalizePlate(o.plate)
 
 function orderText(o: Order): string {
   return fold(
-    [o.number, o.plate, plateKey(o), o.vin, o.make, o.model, o.year, o.color, o.paintCode, o.client, o.phone, o.email, o.notes, o.assignee].join(' '),
+    [o.number, o.plate, plateKey(o), o.vin, o.make, o.model, o.year, o.color, o.paintCode, o.paintUndercoat, o.client, o.phone, o.email, o.notes, o.assignee].join(' '),
   )
 }
 

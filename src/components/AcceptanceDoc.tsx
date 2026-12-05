@@ -180,6 +180,7 @@ export default function AcceptanceDoc({ order, photoUrls, kind = 'acceptance' }:
           {kv(t('order.body'), t(`body.${order.bodyType}`))}
           {kv(t('order.color'), order.color)}
           {kv(t('order.paintCode'), order.paintCode, true)}
+          {kv(t('order.undercoat'), order.paintUndercoat ?? '', true)}
           {!handover && kv(t('order.dueDate'), order.dueDate ? new Date(order.dueDate + 'T12:00').toLocaleDateString(locale) : '')}
           {handover &&
             order.walkaroundAfter &&

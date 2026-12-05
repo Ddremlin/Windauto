@@ -644,7 +644,7 @@ const noteNumber = (o, number) => {
 // --- проверка заказа: поля того типа, что ждёт приложение, — иначе один кривой заказ
 // (баг старой версии, чужой клиент) ломал бы экран у всей компании ---
 const TEXT_FIELDS = ['number', 'status', 'plate', 'plateCountry', 'vin', 'make', 'model', 'year', 'mileage', 'color', 'paintCode',
-  'paintFormula', 'paintNotes', 'bodyType', 'client', 'phone', 'email', 'notes', 'assignee', 'dueDate']
+  'paintFormula', 'paintUndercoat', 'paintNotes', 'bodyType', 'client', 'phone', 'email', 'notes', 'assignee', 'dueDate']
 const OBJECT_FIELDS = ['elements', 'signatures', 'intake', 'consent', 'booking', 'walkaround', 'walkaroundAfter', 'clientRating', '_ft']
 const ARRAY_FIELDS = ['reminders', 'extras', 'paintFormulaPhotos']
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -892,34 +892,54 @@ const RECOGNIZE = {
   formula: {
     prompt:
       'На фото — формула автоэмали: распечатка или экран весов/программы подбора цвета, этикетка банки. ' +
-      'Выпиши компоненты по порядку сверху вниз: code — код компонента так, как он напечатан (обычно буква Q и цифры, ' +
-      'напр. «Q012», без пробелов внутри кода); grams — количество этого компонента в граммах числом, с точкой ' +
-      'вместо запятой, как напечатано (напр. «412.5»). Если у строки есть и количество компонента, и накопительный ' +
-      '(суммарный) вес — бери количество самого компонента, не накопительный. Итоговую сумму, разбавитель для ' +
-      'распыления, код цвета и прочий текст в список не включай. Строку, которую не прочитать надёжно, пропусти ' +
-      'и поставь confident = false. Если формулы на фото нет — пустой список.',
+      'Фото может быть несколько — это одна краска. Краска бывает двух- или трёхслойной (база + перламутровый/эффектный ' +
+      'слой и т.п.): тогда у каждого слоя своя формула — верни их отдельными слоями по порядку нанесения. ' +
+      'Слой на разных фото или на одной распечатке — неважно; одинаковую формулу на двух фото не дублируй. ' +
+      'name — подпись слоя так, как напечатана («Base», «Mid coat», «Warstwa 2», «2. Schicht»…), пусто, если подписи нет; ' +
+      'у однослойной краски — один слой. lines — компоненты слоя сверху вниз: code — код так, как напечатан ' +
+      '(обычно буква Q и цифры, напр. «Q012», без пробелов внутри кода); grams — количество компонента в граммах ' +
+      'числом, с точкой вместо запятой (напр. «412.5»). Если у строки есть и количество компонента, и накопительный ' +
+      '(суммарный) вес — бери количество самого компонента. Итоговую сумму, разбавитель для распыления, код цвета ' +
+      'и прочий текст не включай. Строку, которую не прочитать надёжно, пропусти и поставь confident = false. ' +
+      'Если формулы на фото нет — пустой список слоёв. ' +
+      'undercoat — рекомендуемая подложка (цвет грунта: «undercoat», «primer», «podkład», «Füller», «грунт», обычно ' +
+      'код оттенка серого вроде «SG03», «G5», «WB5» или слово «light grey»), так, как напечатано; пусто, если не указана.',
     schema: {
       type: 'object',
       properties: {
-        lines: {
+        layers: {
           type: 'array',
           items: {
             type: 'object',
-            properties: { code: { type: 'string' }, grams: { type: 'string' } },
-            required: ['code', 'grams'],
+            properties: {
+              name: { type: 'string' },
+              lines: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { code: { type: 'string' }, grams: { type: 'string' } },
+                  required: ['code', 'grams'],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ['name', 'lines'],
             additionalProperties: false,
           },
         },
+        undercoat: { type: 'string' },
         confident: { type: 'boolean' },
       },
-      required: ['lines', 'confident'],
+      required: ['layers', 'undercoat', 'confident'],
       additionalProperties: false,
     },
+    // несколько фото одной краски (слои на разных распечатках)
+    maxImages: 4,
   },
 }
 
 // --- голосовой ввод: текст (распознан телефоном) → поля заказа ---
-const VOICE_FIELDS = ['plate', 'plateCountry', 'vin', 'make', 'model', 'year', 'mileage', 'color', 'paintCode', 'paintNotes', 'client', 'phone', 'email', 'notes']
+const VOICE_FIELDS = ['plate', 'plateCountry', 'vin', 'make', 'model', 'year', 'mileage', 'color', 'paintCode', 'paintUndercoat', 'paintNotes', 'client', 'phone', 'email', 'notes']
 
 const voiceSchema = (elements, works, damages) => ({
   type: 'object',
@@ -958,7 +978,7 @@ const voicePrompt = (text, elements, works, damages) =>
   'Поля: plate — номер как на знаке, заглавными, с пробелом между частями («WA 12345»); ' +
   'plateCountry — код страны с номера (PL, D, UA, LT, CZ…), только если назван; vin — 17 символов без пробелов; ' +
   'make и model — с обычным написанием («Škoda», «Octavia»); year — 4 цифры; mileage — только цифры, км; ' +
-  'color — цвет словами; paintCode — код краски; paintNotes — замечания к цвету и лакокрасочному покрытию; ' +
+  'color — цвет словами; paintCode — код краски; paintUndercoat — подложка (цвет грунта: «SG03», «G5», «светло-серый»); paintNotes — замечания к цвету и лакокрасочному покрытию; ' +
   'client — имя и фамилия или фирма; phone — как продиктован, цифрами; email; ' +
   'notes — то, что не подходит ни к одному полю (пожелания клиента, договорённости).\n' +
   'elements — элементы кузова, о которых сказано: id из списка, works — какие работы, damage — какие повреждения уже есть, ' +
@@ -997,7 +1017,7 @@ const idList = (v, max) => {
   })
 }
 
-async function recognize(kind, image) {
+async function recognize(kind, images) {
   const task = RECOGNIZE[kind]
   const response = await ai.beta.messages.create({
     model: AI_MODEL,
@@ -1009,7 +1029,7 @@ async function recognize(kind, image) {
       {
         role: 'user',
         content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
+          ...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
           { type: 'text', text: task.prompt },
         ],
       },
@@ -1555,12 +1575,14 @@ const routes = {
     proOnly(u)
     if (!ai) throw new HttpError(503, 'Распознавание не настроено на сервере (нет ANTHROPIC_API_KEY)')
     aiLimit(u)
-    const { kind, image } = JSON.parse((await readBody(req, MAX_RECOGNIZE)).toString('utf8') || '{}')
+    const { kind, image, images } = JSON.parse((await readBody(req, MAX_RECOGNIZE)).toString('utf8') || '{}')
     if (!Object.hasOwn(RECOGNIZE, kind)) throw new HttpError(400, 'kind: vin, plate, doc или formula')
-    if (typeof image !== 'string' || !image) throw new HttpError(400, 'Нет фото')
+    const list = Array.isArray(images) ? images : [image]
+    if (!list.length || list.some((x) => typeof x !== 'string' || !x)) throw new HttpError(400, 'Нет фото')
+    if (list.length > (RECOGNIZE[kind].maxImages ?? 1)) throw new HttpError(400, 'Слишком много фото')
     try {
-      const out = await recognize(kind, image)
-      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.lines?.length : out.value
+      const out = await recognize(kind, list)
+      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.layers?.length : out.value
       log(`распознавание ${kind}: ${u.login} → ${read ? 'прочитано' : '—'}`)
       return out
     } catch (e) {

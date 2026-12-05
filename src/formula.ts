@@ -1,8 +1,15 @@
 // Формула краски: компоненты, прочитанные с фото (Claude на сервере), → текст «Q012 - 412.5 g» по строке на компонент.
+// Двух- и трёхслойная краска (база + перламутр и т.п.) — у каждого слоя свой блок с заголовком.
 
 export interface FormulaLine {
   code: string
   grams: string
+}
+
+export interface FormulaLayer {
+  // подпись слоя с распечатки («Base», «Warstwa 2»); пусто — нет подписи
+  name: string
+  lines: FormulaLine[]
 }
 
 /** Граммы числом с точкой: «412,50 g» → «412.5», «38» → «38»; не число — пусто */
@@ -16,11 +23,23 @@ export function normalizeGrams(v: string): string {
 /** Код компонента без пробелов, заглавными: «q 012» → «Q012» */
 export const normalizeCode = (v: string) => String(v ?? '').replace(/\s+/g, '').toUpperCase()
 
-/** Строки формулы → текст для поля «Формула краски»; строки без кода или граммов пропускаются */
-export function formatFormula(lines: FormulaLine[]): string {
+/** Строки одного слоя; строки без кода или граммов пропускаются */
+export function formatLines(lines: FormulaLine[]): string[] {
   return lines
     .map((l) => ({ code: normalizeCode(l.code), grams: normalizeGrams(l.grams) }))
     .filter((l) => l.code && l.grams)
     .map((l) => `${l.code} - ${l.grams} g`)
-    .join('\n')
 }
+
+/**
+ * Слои формулы → текст для поля «Формула краски». Один слой — просто строки компонентов;
+ * несколько — блоки «<подпись слоя или «Слой N»>:» через пустую строку. layerLabel(n) — «Слой N» на языке интерфейса.
+ */
+export function formatFormula(layers: FormulaLayer[], layerLabel: (n: number) => string): string {
+  const blocks = layers.map((l) => ({ name: l.name.trim().replace(/:$/, ''), lines: formatLines(l.lines) })).filter((l) => l.lines.length)
+  if (blocks.length === 1) return blocks[0].lines.join('\n')
+  return blocks.map((b, i) => [`${b.name || layerLabel(i + 1)}:`, ...b.lines].join('\n')).join('\n\n')
+}
+
+/** Сколько компонентов в тексте формулы (строки «код - граммы») */
+export const countComponents = (text: string) => text.split('\n').filter((l) => / - .* g$/.test(l)).length
