@@ -1,31 +1,36 @@
 import { useState } from 'react'
-import { countComponents, formatFormula, formulaLayers } from '../formula'
+import { countComponents, formulaLayers, placeLayers } from '../formula'
 import { deletePhotos, getPhoto } from '../photos'
 import { useT } from '../settingsHooks'
 import { FORMULA_MAX_PHOTOS, canRecognize, isConnected, recognize } from '../sync'
 import { PhotoStrip } from './Photos'
 
+export type FormulaPatch = { paintFormula?: string; paintFormula2?: string; paintUndercoat?: string }
+
 interface Props {
   ids: string[]
-  text: string
+  // формулы слоёв в заказе: [база, слой 2]
+  texts: [string, string]
   undercoat: string
   onPhotos: (ids: string[]) => void
-  // прочитанное с фото: формула и подложка (цвет грунта, если напечатан)
-  onRead: (patch: { paintFormula?: string; paintUndercoat?: string }) => void
+  // прочитанное с фото: формулы слоёв и подложка (цвет грунта, если напечатан)
+  onRead: (patch: FormulaPatch) => void
 }
 
+const FIELD = ['paintFormula', 'paintFormula2'] as const
+
 /**
- * Фото формулы краски под полем «Формула»: снимок остаётся в заказе, а сервер (Claude) читает с него
- * компоненты, и поле заполняется строками «Q012 - 412.5 g» (у многослойной краски — блок на каждый слой);
- * напечатанный цвет грунта попадает в «Подложку».
- * Читаются все фото сразу: слои бывают на разных распечатках. Без общей базы или Pro фото просто сохраняется.
+ * Фото формулы краски под полями слоёв: снимок остаётся в заказе, а сервер (Claude) читает с него компоненты
+ * и определяет слой (база или второй — перламутр/эффект); формула попадает в поле своего слоя строками
+ * «Q012 - 412.5 g», напечатанный цвет грунта — в «Подложку».
+ * Новое фото читается само по себе (его слой — в своё поле, остальные поля не трогаются);
+ * «Прочитать ещё раз» читает все фото вместе. Без общей базы или Pro фото просто сохраняется.
  */
-export default function FormulaPhotos({ ids, text, undercoat, onPhotos, onRead }: Props) {
+export default function FormulaPhotos({ ids, texts, undercoat, onPhotos, onRead }: Props) {
   const t = useT()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
-  // все фото формулы вместе: у двух- и трёхслойной краски слои бывают на разных распечатках
   const read = async (photoIds: string[]) => {
     if (!canRecognize()) return setMessage({ ok: false, text: t(isConnected() ? 'formula.needPro' : 'formula.needServer') })
     setBusy(true)
@@ -34,25 +39,23 @@ export default function FormulaPhotos({ ids, text, undercoat, onPhotos, onRead }
       const blobs = (await Promise.all(photoIds.slice(-FORMULA_MAX_PHOTOS).map(getPhoto))).filter((b): b is Blob => !!b)
       if (!blobs.length) throw new Error(t('scan.fail'))
       const r = await recognize('formula', blobs)
-      const next = formatFormula(formulaLayers(r), (n) => t('formula.layer', { n }))
+      const placed = placeLayers(formulaLayers(r), texts, (n) => t('formula.layer', { n }))
       const under = typeof r.undercoat === 'string' ? r.undercoat.trim() : ''
-      if (!next) {
-        if (under && !undercoat.trim()) onRead({ paintUndercoat: under })
-        return setMessage({ ok: false, text: t('formula.notFound') })
-      }
-      // формулу заменяем только с согласия; подложку — вместе с ней или если поле пустое
-      const replace = !text.trim() || text.trim() === next || confirm(t('formula.replace'))
-      const patch: { paintFormula?: string; paintUndercoat?: string } = replace ? { paintFormula: next } : {}
-      if (under && (replace || !undercoat.trim())) patch.paintUndercoat = under
+      const patch: FormulaPatch = {}
+      const done: string[] = []
+      placed.forEach((next, i) => {
+        if (!next) return
+        const cur = texts[i].trim()
+        // уже заполненное поле заменяем только с согласия
+        if (cur && cur !== next && !confirm(t('formula.replaceLayer', { l: t(i ? 'order.formula2' : 'order.formula1') }))) return
+        patch[FIELD[i]] = next
+        done.push(t('formula.doneLayer', { l: t('formula.layer', { n: i + 1 }), n: countComponents(next) }))
+      })
+      if (under && (done.length || !undercoat.trim())) patch.paintUndercoat = under
       if (Object.keys(patch).length) onRead(patch)
-      if (!replace) return setMessage(null)
-      const n = countComponents(next)
-      const layerCount = next.split('\n\n').length
-      setMessage(
-        !r.confident
-          ? { ok: false, text: t('scan.check') }
-          : { ok: true, text: layerCount > 1 ? t('formula.doneLayers', { n, l: layerCount }) : t('formula.done', { n }) },
-      )
+      if (!placed.some(Boolean)) return setMessage({ ok: false, text: t('formula.notFound') })
+      if (!done.length) return setMessage(null)
+      setMessage({ ok: !!r.confident, text: `${done.join('; ')} — ${t(r.confident ? 'formula.check' : 'scan.check')}` })
     } catch (e) {
       setMessage({ ok: false, text: (e as Error).message || t('scan.fail') })
     } finally {
@@ -68,9 +71,8 @@ export default function FormulaPhotos({ ids, text, undercoat, onPhotos, onRead }
       <PhotoStrip
         ids={ids}
         onAdd={(added) => {
-          const all = [...ids, ...added]
-          onPhotos(all)
-          read(all)
+          onPhotos([...ids, ...added])
+          read(added)
         }}
         onDelete={(id) => {
           deletePhotos([id])

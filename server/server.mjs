@@ -644,7 +644,7 @@ const noteNumber = (o, number) => {
 // --- проверка заказа: поля того типа, что ждёт приложение, — иначе один кривой заказ
 // (баг старой версии, чужой клиент) ломал бы экран у всей компании ---
 const TEXT_FIELDS = ['number', 'status', 'plate', 'plateCountry', 'vin', 'make', 'model', 'year', 'mileage', 'color', 'paintCode',
-  'paintFormula', 'paintUndercoat', 'paintNotes', 'bodyType', 'client', 'phone', 'email', 'notes', 'assignee', 'dueDate']
+  'paintFormula', 'paintFormula2', 'paintUndercoat', 'paintNotes', 'bodyType', 'client', 'phone', 'email', 'notes', 'assignee', 'dueDate']
 const OBJECT_FIELDS = ['elements', 'signatures', 'intake', 'consent', 'booking', 'walkaround', 'walkaroundAfter', 'clientRating', '_ft']
 const ARRAY_FIELDS = ['reminders', 'extras', 'paintFormulaPhotos']
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -896,6 +896,10 @@ const RECOGNIZE = {
       'слой и т.п.): тогда у каждого слоя своя формула — верни их отдельными слоями по порядку нанесения. ' +
       'Слой на разных фото или на одной распечатке — неважно; одинаковую формулу на двух фото не дублируй. ' +
       'name — подпись слоя так, как напечатана («Base», «Mid coat», «Warstwa 2», «2. Schicht»…), пусто, если подписи нет; ' +
+      'layer — какой это слой: 1 — первый, базовый (Base coat, Basislack, Grundfarbe, Warstwa 1, 1st layer, «база», ' +
+      'цветная основа под перламутр), 2 — второй (Mid coat, Pearl, Perła, Perleffekt, Effektlack, Warstwa 2, 2nd layer, ' +
+      'перламутровый/эффектный слой, обычно прозрачная основа с перламутровыми пигментами), 0 — по фото не понять ' +
+      '(подписи нет и по составу не ясно; обычная однослойная формула без подписей — 0). Прозрачный лак слоем не считается. ' +
       'у однослойной краски — один слой. lines — компоненты слоя сверху вниз: code — код так, как напечатан ' +
       '(обычно буква Q и цифры, напр. «Q012», без пробелов внутри кода); grams — количество компонента в граммах ' +
       'числом, с точкой вместо запятой (напр. «412.5»). Если у строки есть и количество компонента, и накопительный ' +
@@ -913,6 +917,7 @@ const RECOGNIZE = {
             type: 'object',
             properties: {
               name: { type: 'string' },
+              layer: { type: 'integer', enum: [0, 1, 2] },
               lines: {
                 type: 'array',
                 items: {
@@ -923,7 +928,7 @@ const RECOGNIZE = {
                 },
               },
             },
-            required: ['name', 'lines'],
+            required: ['name', 'layer', 'lines'],
             additionalProperties: false,
           },
         },
@@ -1588,7 +1593,11 @@ const routes = {
         if (!ok) log('распознавание formula: ответ не по схеме', JSON.stringify(out).slice(0, 300))
         out.layers = (Array.isArray(out.layers) ? out.layers : out.lines ? [{ name: '', lines: out.lines }] : [])
           .filter((l) => l && typeof l === 'object')
-          .map((l) => ({ name: typeof l.name === 'string' ? l.name : '', lines: Array.isArray(l.lines) ? l.lines : [] }))
+          .map((l) => ({
+            name: typeof l.name === 'string' ? l.name : '',
+            layer: [1, 2].includes(l.layer) ? l.layer : 0,
+            lines: Array.isArray(l.lines) ? l.lines : [],
+          }))
       }
       const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.layers?.length : out.value
       log(`распознавание ${kind}: ${u.login} → ${read ? 'прочитано' : '—'}`)

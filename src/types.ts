@@ -140,8 +140,11 @@ export interface Order {
   mileage: string
   color: string
   paintCode: string
+  // формула краски: слой 1 (база); у однослойной — вся формула
   paintFormula: string
-  // фото формулы (распечатка весов, этикетка) — по ним заполняется paintFormula
+  // формула второго слоя двухслойной краски (перламутр/эффект)
+  paintFormula2?: string
+  // фото формулы (распечатка весов, этикетка) — по ним заполняются формулы слоёв
   paintFormulaPhotos?: string[]
   // подложка — цвет грунта под краску (SG03, G5, «светло-серый»…)
   paintUndercoat?: string

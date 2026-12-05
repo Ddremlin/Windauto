@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countComponents, formatFormula, formulaLayers, normalizeCode, normalizeGrams } from '../src/formula.ts'
+import { countComponents, formatFormula, formulaLayers, placeLayers, normalizeCode, normalizeGrams } from '../src/formula.ts'
 
 const label = (n: number) => `Слой ${n}`
 
@@ -48,11 +48,38 @@ test('подложка: заказ из файла понимает «Подло
 test('formulaLayers: неполный ответ сервера не роняет разбор', () => {
   const label = (n: number) => `Слой ${n}`
   assert.deepEqual(formulaLayers({ layers: [{ name: 'Base' }, null, { lines: [{ code: 'q1', grams: 5 }, 'x'] }] }), [
-    { name: 'Base', lines: [] },
-    { name: '', lines: [{ code: 'q1', grams: '5' }] },
+    { name: 'Base', layer: 0, lines: [] },
+    { name: '', layer: 0, lines: [{ code: 'q1', grams: '5' }] },
   ])
   assert.equal(formatFormula(formulaLayers({ layers: [{ name: 'Base' }, { lines: [{ code: 'q1', grams: 5 }] }] }), label), 'Q1 - 5 g')
   assert.deepEqual(formulaLayers({ lines: [{ code: 'Q2', grams: '1' }] }), [{ name: '', lines: [{ code: 'Q2', grams: '1' }] }])
   assert.deepEqual(formulaLayers(undefined), [])
   assert.deepEqual(formulaLayers({ layers: 'x' }), [])
+})
+
+test('placeLayers: слой с фото — в своё поле, непонятный — в первое свободное', () => {
+  const label = (n: number) => `Слой ${n}`
+  const base = { name: 'Base', layer: 1, lines: [{ code: 'Q012', grams: '400' }] }
+  const pearl = { name: 'Pearl', layer: 2, lines: [{ code: 'Q900', grams: '50' }] }
+  const unknown = { name: '', layer: 0, lines: [{ code: 'Q100', grams: '10' }] }
+  // определённый слой — только в своё поле, второе не трогаем
+  assert.deepEqual(placeLayers([pearl], ['Q1 - 1 g', ''], label), [undefined, 'Q900 - 50 g'])
+  assert.deepEqual(placeLayers([base, pearl], ['', ''], label), ['Q012 - 400 g', 'Q900 - 50 g'])
+  // непонятный: база пустая — туда; база заполнена — во второй слой
+  assert.deepEqual(placeLayers([unknown], ['', ''], label), ['Q100 - 10 g', undefined])
+  assert.deepEqual(placeLayers([unknown], ['Q1 - 1 g', ''], label), [undefined, 'Q100 - 10 g'])
+  // оба заполнены — в базу (с подтверждением замены на экране)
+  assert.deepEqual(placeLayers([unknown], ['Q1 - 1 g', 'Q2 - 2 g'], label), ['Q100 - 10 g', undefined])
+  // база определена, второй непонятный — во второй слой
+  assert.deepEqual(placeLayers([base, unknown], ['', ''], label), ['Q012 - 400 g', 'Q100 - 10 g'])
+  // два непонятных — по порядку
+  assert.deepEqual(placeLayers([unknown, { ...unknown, lines: [{ code: 'Q7', grams: '7' }] }], ['', ''], label), ['Q100 - 10 g', 'Q7 - 7 g'])
+  // пустые слои не занимают поле
+  assert.deepEqual(placeLayers([{ name: '', layer: 1, lines: [] }, unknown], ['', ''], label), ['Q100 - 10 g', undefined])
+  // трёхслойная: всё сверх базы — во второе поле блоками
+  assert.deepEqual(placeLayers([base, pearl, { ...pearl, name: '' }], ['', ''], label), ['Q012 - 400 g', 'Pearl:\nQ900 - 50 g\n\nСлой 3:\nQ900 - 50 g'])
+})
+
+test('formulaLayers: номер слоя', () => {
+  assert.deepEqual(formulaLayers({ layers: [{ name: '', layer: 2, lines: [] }, { name: '', layer: 7, lines: [] }] }).map((l) => l.layer), [2, 0])
 })

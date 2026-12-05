@@ -40,7 +40,7 @@ interface Props {
 
 const hasContent = (o: Order) =>
   Boolean(
-    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.paintFormula || o.paintFormulaPhotos?.length || o.paintUndercoat || o.extras?.length || o.assignee || o.dueDate || o.booking ||
+    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.paintFormula || o.paintFormula2 || o.paintFormulaPhotos?.length || o.paintUndercoat || o.extras?.length || o.assignee || o.dueDate || o.booking ||
       Object.keys(o.elements).length || Object.keys(o.signatures).length || o.intake.items.length || o.intake.fuel !== undefined,
   )
 
@@ -55,6 +55,8 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
   const [order, setOrder] = useState(initial)
   const [sheet, setSheet] = useState<string | null>(null)
   const [share, setShare] = useState(false)
+  // поле второго слоя краски (перламутр/эффект) — открыто кнопкой или само, когда заполнено
+  const [layer2, setLayer2] = useState(false)
   const [staff, setStaff] = useState<string[]>([])
   const modelRef = useRef<HTMLInputElement>(null)
 
@@ -328,7 +330,7 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
             <Field label={t('order.undercoat')} placeholder={t('order.undercoatPh')} mono {...field('paintUndercoat')} />
           </div>
           <label className="field wide formula">
-            <span className="field-label">{t('order.formula')}</span>
+            <span className="field-label">{t('order.formula1')}</span>
             <textarea
               rows={4}
               className="mono"
@@ -337,9 +339,25 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
               onChange={(e) => update({ paintFormula: e.target.value })}
             />
           </label>
+          {layer2 || order.paintFormula2 ? (
+            <label className="field wide formula">
+              <span className="field-label">{t('order.formula2')}</span>
+              <textarea
+                rows={3}
+                className="mono"
+                placeholder={t('order.formulaPh')}
+                value={order.paintFormula2 ?? ''}
+                onChange={(e) => update({ paintFormula2: e.target.value || undefined })}
+              />
+            </label>
+          ) : (
+            <button type="button" className="link-btn no-print wide" onClick={() => setLayer2(true)}>
+              {t('formula.addLayer2')}
+            </button>
+          )}
           <FormulaPhotos
             ids={order.paintFormulaPhotos ?? []}
-            text={order.paintFormula}
+            texts={[order.paintFormula, order.paintFormula2 ?? '']}
             undercoat={order.paintUndercoat ?? ''}
             onPhotos={(ids) => update({ paintFormulaPhotos: ids.length ? ids : undefined })}
             onRead={(patch) => update(patch)}

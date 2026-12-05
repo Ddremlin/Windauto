@@ -9,6 +9,8 @@ export interface FormulaLine {
 export interface FormulaLayer {
   // подпись слоя с распечатки («Base», «Warstwa 2»); пусто — нет подписи
   name: string
+  // 1 — база (первый слой), 2 — второй слой (перламутр/эффект), 0 или нет — по фото не понять
+  layer?: number
   lines: FormulaLine[]
 }
 
@@ -57,8 +59,35 @@ export function formulaLayers(r: unknown): FormulaLayer[] {
   if (Array.isArray(o.layers))
     return o.layers
       .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object')
-      .map((l) => ({ name: typeof l.name === 'string' ? l.name : '', lines: asLines(l.lines) }))
+      .map((l) => ({
+        name: typeof l.name === 'string' ? l.name : '',
+        layer: l.layer === 1 || l.layer === 2 ? l.layer : 0,
+        lines: asLines(l.lines),
+      }))
   return o.lines ? [{ name: '', lines: asLines(o.lines) }] : []
+}
+
+/**
+ * В какое поле какой слой: [формула слоя 1, формула слоя 2]; undefined — поле не трогаем.
+ * Слой, определённый по фото, идёт в своё поле. Непонятный — в первое свободное: сначала поле, ещё не занятое
+ * этим чтением и пустое в заказе (база, потом слой 2), затем просто не занятое; всё лишнее — во второй слой.
+ * current — что сейчас в полях заказа.
+ */
+export function placeLayers(
+  layers: FormulaLayer[],
+  current: [string, string],
+  layerLabel: (n: number) => string,
+): [string | undefined, string | undefined] {
+  const slots: [FormulaLayer[], FormulaLayer[]] = [[], []]
+  const useful = layers.filter((l) => formatLines(l.lines ?? []).length)
+  for (const l of useful) if (l.layer === 1 || l.layer === 2) slots[l.layer - 1].push(l)
+  for (const l of useful) {
+    if (l.layer === 1 || l.layer === 2) continue
+    const free = [0, 1].filter((i) => !slots[i].length)
+    const i = free.find((i) => !current[i].trim()) ?? free[0] ?? 1
+    slots[i].push(l)
+  }
+  return slots.map((ls, i) => (ls.length ? formatFormula(ls, (n) => layerLabel(n + i)) : undefined)) as [string | undefined, string | undefined]
 }
 
 /** Сколько компонентов в тексте формулы (строки «код - граммы») */

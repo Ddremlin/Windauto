@@ -186,7 +186,18 @@ export default function AcceptanceDoc({ order, photoUrls, kind = 'acceptance' }:
             order.walkaroundAfter &&
             kv(t('video.titleAfter'), t('video.recorded', { date: new Date(order.walkaroundAfter.at).toLocaleString(locale, dateStyle), dur: formatDuration(order.walkaroundAfter.duration) }))}
         </div>
-        {!handover && order.paintFormula && <div className="doc-formula">{order.paintFormula}</div>}
+        {!handover && order.paintFormula && !order.paintFormula2 && <div className="doc-formula">{order.paintFormula}</div>}
+        {!handover &&
+          order.paintFormula2 &&
+          [order.paintFormula, order.paintFormula2].map(
+            (f, i) =>
+              f && (
+                <div key={i} className="doc-formula">
+                  <b>{t(i ? 'order.formula2' : 'order.formula1')}</b>
+                  {'\n' + f}
+                </div>
+              ),
+          )}
         {!handover && order.paintNotes && (
           <div className="doc-paint-notes">
             <span>{t('order.paintNotes')}</span>
