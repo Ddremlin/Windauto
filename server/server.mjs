@@ -646,7 +646,7 @@ const noteNumber = (o, number) => {
 const TEXT_FIELDS = ['number', 'status', 'plate', 'plateCountry', 'vin', 'make', 'model', 'year', 'mileage', 'color', 'paintCode',
   'paintFormula', 'paintFormula2', 'paintUndercoat', 'paintNotes', 'bodyType', 'client', 'phone', 'email', 'notes', 'assignee', 'dueDate']
 const OBJECT_FIELDS = ['elements', 'signatures', 'intake', 'consent', 'booking', 'walkaround', 'walkaroundAfter', 'clientRating', '_ft']
-const ARRAY_FIELDS = ['reminders', 'extras', 'paintFormulaPhotos']
+const ARRAY_FIELDS = ['reminders', 'extras', 'paintFormulaPhotos', 'paintUndercoatPhotos']
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 /** Текст ошибки или '' */
 function badOrder(d) {
@@ -940,6 +940,22 @@ const RECOGNIZE = {
     },
     // несколько фото одной краски (слои на разных распечатках)
     maxImages: 4,
+  },
+  undercoat: {
+    prompt:
+      'На фото — сведения о подложке (цвете грунта) под автоэмаль: распечатка или экран программы подбора цвета, ' +
+      'этикетка банки, цветовая карта/веер, страница каталога, листок с записью. Найди рекомендуемую подложку ' +
+      '(«undercoat», «primer», «podkład», «Füller», «грунт», «SG», «value shade») и верни undercoat так, как напечатано или ' +
+      'написано: обычно код оттенка серого вроде «SG03», «G5», «WB5», «VS4» или слово («light grey», «jasnoszary», ' +
+      '«белый»); если указано несколько вариантов для одного цвета — через « / » в том порядке, как на фото. ' +
+      'Пусто, если на фото подложки нет. confident = false, если код читается неуверенно.',
+    schema: {
+      type: 'object',
+      properties: { undercoat: { type: 'string' }, confident: { type: 'boolean' } },
+      required: ['undercoat', 'confident'],
+      additionalProperties: false,
+    },
+    maxImages: 2,
   },
 }
 
@@ -1581,7 +1597,7 @@ const routes = {
     if (!ai) throw new HttpError(503, 'Распознавание не настроено на сервере (нет ANTHROPIC_API_KEY)')
     aiLimit(u)
     const { kind, image, images } = JSON.parse((await readBody(req, MAX_RECOGNIZE)).toString('utf8') || '{}')
-    if (!Object.hasOwn(RECOGNIZE, kind)) throw new HttpError(400, 'kind: vin, plate, doc или formula')
+    if (!Object.hasOwn(RECOGNIZE, kind)) throw new HttpError(400, 'kind: vin, plate, doc, formula или undercoat')
     const list = Array.isArray(images) ? images : [image]
     if (!list.length || list.some((x) => typeof x !== 'string' || !x)) throw new HttpError(400, 'Нет фото')
     if (list.length > (RECOGNIZE[kind].maxImages ?? 1)) throw new HttpError(400, 'Слишком много фото')
@@ -1599,7 +1615,7 @@ const routes = {
             lines: Array.isArray(l.lines) ? l.lines : [],
           }))
       }
-      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.layers?.length : out.value
+      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.layers?.length : kind === 'undercoat' ? out.undercoat : out.value
       log(`распознавание ${kind}: ${u.login} → ${read ? 'прочитано' : '—'}`)
       return out
     } catch (e) {

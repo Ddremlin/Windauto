@@ -148,6 +148,8 @@ export interface Order {
   paintFormulaPhotos?: string[]
   // подложка — цвет грунта под краску (SG03, G5, «светло-серый»…)
   paintUndercoat?: string
+  // фото подложки (этикетка, карта цвета, запись) — по ним заполняется paintUndercoat
+  paintUndercoatPhotos?: string[]
   paintNotes: string
   bodyType: BodyType
   client: string

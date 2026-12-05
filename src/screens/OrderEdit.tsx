@@ -12,6 +12,7 @@ import Combo from '../components/Combo'
 import ElementSheet from '../components/ElementSheet'
 import Field from '../components/Field'
 import FormulaPhotos from '../components/FormulaPhotos'
+import UndercoatPhotos from '../components/UndercoatPhotos'
 import { ConsentBlock, ContactActions, ExtrasPanel, HistoryPanel, IntakePanel, ReadyNotice, SignaturesPanel, TotalsView } from '../components/OrderPanels'
 import { PhotoStrip } from '../components/Photos'
 import { PlateInput } from '../components/Plate'
@@ -40,7 +41,7 @@ interface Props {
 
 const hasContent = (o: Order) =>
   Boolean(
-    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.paintFormula || o.paintFormula2 || o.paintFormulaPhotos?.length || o.paintUndercoat || o.extras?.length || o.assignee || o.dueDate || o.booking ||
+    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.paintFormula || o.paintFormula2 || o.paintFormulaPhotos?.length || o.paintUndercoat || o.paintUndercoatPhotos?.length || o.extras?.length || o.assignee || o.dueDate || o.booking ||
       Object.keys(o.elements).length || Object.keys(o.signatures).length || o.intake.items.length || o.intake.fuel !== undefined,
   )
 
@@ -329,6 +330,12 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
             <Field label={t('order.paintCode')} placeholder="LA7W / 9102" upper mono {...field('paintCode')} />
             <Field label={t('order.undercoat')} placeholder={t('order.undercoatPh')} mono {...field('paintUndercoat')} />
           </div>
+          <UndercoatPhotos
+            ids={order.paintUndercoatPhotos ?? []}
+            undercoat={order.paintUndercoat ?? ''}
+            onPhotos={(ids) => update({ paintUndercoatPhotos: ids.length ? ids : undefined })}
+            onRead={(paintUndercoat) => update({ paintUndercoat })}
+          />
           <label className="field wide formula">
             <span className="field-label">{t('order.formula1')}</span>
             <textarea

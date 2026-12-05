@@ -59,7 +59,7 @@ export async function deletePhotos(ids: string[]) {
 export const elementPhotoIds = (e: ElementWork | undefined): string[] => [...(e?.photos ?? []), ...(e?.photosAfter ?? [])]
 
 export function orderPhotoIds(o: Order): string[] {
-  return [...(o.paintFormulaPhotos ?? []), ...Object.values(o.elements).flatMap(elementPhotoIds)]
+  return [...(o.paintFormulaPhotos ?? []), ...(o.paintUndercoatPhotos ?? []), ...Object.values(o.elements).flatMap(elementPhotoIds)]
 }
 
 // небольшой кэш object URL, чтобы миниатюры не мигали при перерисовке

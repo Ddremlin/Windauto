@@ -680,7 +680,7 @@ export async function totpDisable(password: string, code: string) {
 }
 
 // --- распознавание VIN / номера / техпаспорта по фото (на сервере, через Claude) ---
-export type ScanKind = 'vin' | 'plate' | 'doc' | 'formula'
+export type ScanKind = 'vin' | 'plate' | 'doc' | 'formula' | 'undercoat'
 
 export interface Recognized {
   value: string
@@ -780,8 +780,9 @@ async function toJpegBase64(file: Blob, maxSide = 1600): Promise<string> {
 export async function recognize(kind: 'vin' | 'plate', file: Blob): Promise<Recognized>
 export async function recognize(kind: 'doc', file: Blob): Promise<RecognizedDoc>
 export async function recognize(kind: 'formula', file: Blob[]): Promise<RecognizedFormula>
-export async function recognize(kind: ScanKind, file: Blob | Blob[]): Promise<Recognized | RecognizedDoc | RecognizedFormula> {
-  const maxSide = kind === 'doc' || kind === 'formula' ? 2000 : 1600
+export async function recognize(kind: 'undercoat', file: Blob[]): Promise<RecognizedUndercoat>
+export async function recognize(kind: ScanKind, file: Blob | Blob[]): Promise<Recognized | RecognizedDoc | RecognizedFormula | RecognizedUndercoat> {
+  const maxSide = kind === 'doc' || kind === 'formula' || kind === 'undercoat' ? 2000 : 1600
   // формула: все фото одной краски сразу — слои бывают на разных распечатках
   if (Array.isArray(file)) {
     const images = await Promise.all(file.map((f) => toJpegBase64(f, maxSide)))
@@ -790,6 +791,15 @@ export async function recognize(kind: ScanKind, file: Blob | Blob[]): Promise<Re
   const image = await toJpegBase64(file, maxSide)
   return api('/api/recognize', { method: 'POST', body: JSON.stringify({ kind, image }) })
 }
+
+/** Подложка (цвет грунта) с фото: пусто — не нашлась */
+export interface RecognizedUndercoat {
+  undercoat: string
+  confident: boolean
+}
+
+/** Сколько фото подложки сервер читает за раз (server.mjs RECOGNIZE.undercoat.maxImages) */
+export const UNDERCOAT_MAX_PHOTOS = 2
 
 /** Сколько фото формулы сервер читает за раз (server.mjs RECOGNIZE.formula.maxImages) */
 export const FORMULA_MAX_PHOTOS = 4
