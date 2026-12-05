@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countComponents, formatFormula, normalizeCode, normalizeGrams } from '../src/formula.ts'
+import { countComponents, formatFormula, formulaLayers, normalizeCode, normalizeGrams } from '../src/formula.ts'
 
 const label = (n: number) => `Слой ${n}`
 
@@ -43,4 +43,16 @@ test('подложка: заказ из файла понимает «Подло
   assert.equal(parseOrderText('Подложка: SG03').paintUndercoat, 'SG03')
   assert.equal(parseOrderText('Kolor podkładu: G5').paintUndercoat, 'G5')
   assert.equal(parseOrderText('Kod lakieru: LA7W').paintCode, 'LA7W')
+})
+
+test('formulaLayers: неполный ответ сервера не роняет разбор', () => {
+  const label = (n: number) => `Слой ${n}`
+  assert.deepEqual(formulaLayers({ layers: [{ name: 'Base' }, null, { lines: [{ code: 'q1', grams: 5 }, 'x'] }] }), [
+    { name: 'Base', lines: [] },
+    { name: '', lines: [{ code: 'q1', grams: '5' }] },
+  ])
+  assert.equal(formatFormula(formulaLayers({ layers: [{ name: 'Base' }, { lines: [{ code: 'q1', grams: 5 }] }] }), label), 'Q1 - 5 g')
+  assert.deepEqual(formulaLayers({ lines: [{ code: 'Q2', grams: '1' }] }), [{ name: '', lines: [{ code: 'Q2', grams: '1' }] }])
+  assert.deepEqual(formulaLayers(undefined), [])
+  assert.deepEqual(formulaLayers({ layers: 'x' }), [])
 })

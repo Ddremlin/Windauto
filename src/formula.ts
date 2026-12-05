@@ -36,9 +36,29 @@ export function formatLines(lines: FormulaLine[]): string[] {
  * несколько — блоки «<подпись слоя или «Слой N»>:» через пустую строку. layerLabel(n) — «Слой N» на языке интерфейса.
  */
 export function formatFormula(layers: FormulaLayer[], layerLabel: (n: number) => string): string {
-  const blocks = layers.map((l) => ({ name: l.name.trim().replace(/:$/, ''), lines: formatLines(l.lines) })).filter((l) => l.lines.length)
+  const blocks = layers.map((l) => ({ name: String(l.name ?? '').trim().replace(/:$/, ''), lines: formatLines(l.lines ?? []) })).filter((l) => l.lines.length)
   if (blocks.length === 1) return blocks[0].lines.join('\n')
   return blocks.map((b, i) => [`${b.name || layerLabel(i + 1)}:`, ...b.lines].join('\n')).join('\n\n')
+}
+
+const asLines = (v: unknown): FormulaLine[] =>
+  Array.isArray(v)
+    ? v
+        .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object')
+        .map((l) => ({ code: String(l.code ?? ''), grams: String(l.grams ?? '') }))
+    : []
+
+/**
+ * Ответ сервера → слои. Терпит старый формат ({lines} без слоёв) и неполные данные:
+ * слой без lines, строки вместо объектов, не массив — такое просто пропускается, а не роняет экран.
+ */
+export function formulaLayers(r: unknown): FormulaLayer[] {
+  const o = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>
+  if (Array.isArray(o.layers))
+    return o.layers
+      .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object')
+      .map((l) => ({ name: typeof l.name === 'string' ? l.name : '', lines: asLines(l.lines) }))
+  return o.lines ? [{ name: '', lines: asLines(o.lines) }] : []
 }
 
 /** Сколько компонентов в тексте формулы (строки «код - граммы») */

@@ -1582,6 +1582,14 @@ const routes = {
     if (list.length > (RECOGNIZE[kind].maxImages ?? 1)) throw new HttpError(400, 'Слишком много фото')
     try {
       const out = await recognize(kind, list)
+      if (kind === 'formula') {
+        // модель (или запасная модель) изредка отходит от схемы — приводим к {layers:[{name, lines:[]}]}
+        const ok = Array.isArray(out.layers) && out.layers.every((l) => l && Array.isArray(l.lines))
+        if (!ok) log('распознавание formula: ответ не по схеме', JSON.stringify(out).slice(0, 300))
+        out.layers = (Array.isArray(out.layers) ? out.layers : out.lines ? [{ name: '', lines: out.lines }] : [])
+          .filter((l) => l && typeof l === 'object')
+          .map((l) => ({ name: typeof l.name === 'string' ? l.name : '', lines: Array.isArray(l.lines) ? l.lines : [] }))
+      }
       const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.layers?.length : out.value
       log(`распознавание ${kind}: ${u.login} → ${read ? 'прочитано' : '—'}`)
       return out

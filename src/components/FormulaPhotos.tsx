@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { countComponents, formatFormula } from '../formula'
+import { countComponents, formatFormula, formulaLayers } from '../formula'
 import { deletePhotos, getPhoto } from '../photos'
 import { useT } from '../settingsHooks'
 import { FORMULA_MAX_PHOTOS, canRecognize, isConnected, recognize } from '../sync'
@@ -34,9 +34,8 @@ export default function FormulaPhotos({ ids, text, undercoat, onPhotos, onRead }
       const blobs = (await Promise.all(photoIds.slice(-FORMULA_MAX_PHOTOS).map(getPhoto))).filter((b): b is Blob => !!b)
       if (!blobs.length) throw new Error(t('scan.fail'))
       const r = await recognize('formula', blobs)
-      const layers = r.layers ?? (r.lines ? [{ name: '', lines: r.lines }] : [])
-      const next = formatFormula(layers, (n) => t('formula.layer', { n }))
-      const under = (r.undercoat ?? '').trim()
+      const next = formatFormula(formulaLayers(r), (n) => t('formula.layer', { n }))
+      const under = typeof r.undercoat === 'string' ? r.undercoat.trim() : ''
       if (!next) {
         if (under && !undercoat.trim()) onRead({ paintUndercoat: under })
         return setMessage({ ok: false, text: t('formula.notFound') })
