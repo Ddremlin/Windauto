@@ -44,7 +44,7 @@ export const be: Record<string, string> = {
   'order.colorPh': 'Срэбны металік',
   'order.paintCode': 'Код фарбы',
   'order.undercoat': 'Падкладка (колер грунту)',
-  'order.undercoatPh': 'SG03 / G5 / светла-шэры',
+  'order.undercoatPh': 'P3 / SG03 / светла-шэры',
   'order.formula1': 'Формула фарбы — слой 1 (база)',
   'order.formula2': 'Формула — слой 2 (перламутр/эфект)',
   'order.formulaPh': 'Кампанент - колькасць, г\nнапр.: Q012 - 412.5 g\nQ160 - 38.2 g',

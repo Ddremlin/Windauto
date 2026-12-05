@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { countComponents, formulaLayers, placeLayers } from '../formula'
+import { countComponents, formulaLayers, placeLayers, undercoatOf } from '../formula'
 import { deletePhotos, getPhoto } from '../photos'
 import { useT } from '../settingsHooks'
 import { FORMULA_MAX_PHOTOS, canRecognize, isConnected, recognize } from '../sync'
@@ -40,7 +40,7 @@ export default function FormulaPhotos({ ids, texts, undercoat, onPhotos, onRead 
       if (!blobs.length) throw new Error(t('scan.fail'))
       const r = await recognize('formula', blobs)
       const placed = placeLayers(formulaLayers(r), texts, (n) => t('formula.layer', { n }))
-      const under = typeof r.undercoat === 'string' ? r.undercoat.trim() : ''
+      const under = undercoatOf(r)
       const patch: FormulaPatch = {}
       const done: string[] = []
       placed.forEach((next, i) => {

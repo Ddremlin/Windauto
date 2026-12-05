@@ -696,6 +696,9 @@ export interface RecognizedFormula {
   lines?: FormulaLine[]
   // подложка — цвет грунта, если напечатан; пусто — нет
   undercoat?: string
+  // смесь грунта: количество белого и чёрного (→ P1…P5); пусто — нет такой формулы
+  white?: string
+  black?: string
   confident: boolean
 }
 
@@ -795,6 +798,8 @@ export async function recognize(kind: ScanKind, file: Blob | Blob[]): Promise<Re
 /** Подложка (цвет грунта) с фото: пусто — не нашлась */
 export interface RecognizedUndercoat {
   undercoat: string
+  white?: string
+  black?: string
   confident: boolean
 }
 

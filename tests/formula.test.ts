@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countComponents, formatFormula, formulaLayers, placeLayers, normalizeCode, normalizeGrams } from '../src/formula.ts'
+import { countComponents, formatFormula, formulaLayers, placeLayers, primerShade, undercoatOf, normalizeCode, normalizeGrams } from '../src/formula.ts'
 
 const label = (n: number) => `Слой ${n}`
 
@@ -82,4 +82,20 @@ test('placeLayers: слой с фото — в своё поле, непонят
 
 test('formulaLayers: номер слоя', () => {
   assert.deepEqual(formulaLayers({ layers: [{ name: '', layer: 2, lines: [] }, { name: '', layer: 7, lines: [] }] }).map((l) => l.layer), [2, 0])
+})
+
+test('primerShade: смесь белого и чёрного → P1…P5', () => {
+  assert.equal(primerShade('100', '0'), 'P1')
+  assert.equal(primerShade('', '50'), 'P5')
+  assert.equal(primerShade('0', '50'), 'P5')
+  assert.equal(primerShade('100', '100'), 'P3')
+  assert.equal(primerShade('200 g', '100 g'), 'P2')
+  assert.equal(primerShade('100', '200'), 'P4')
+  assert.equal(primerShade('105,5', '198'), 'P4')
+  assert.equal(primerShade('90', '10'), 'P1')
+  assert.equal(primerShade('', ''), '')
+  assert.equal(primerShade('0', '0'), '')
+  assert.equal(undercoatOf({ undercoat: 'SG03', white: '', black: '' }), 'SG03')
+  assert.equal(undercoatOf({ undercoat: 'SG03', white: '1', black: '1' }), 'P3')
+  assert.equal(undercoatOf({}), '')
 })

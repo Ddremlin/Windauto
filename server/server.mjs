@@ -907,7 +907,10 @@ const RECOGNIZE = {
       'и прочий текст не включай. Строку, которую не прочитать надёжно, пропусти и поставь confident = false. ' +
       'Если формулы на фото нет — пустой список слоёв. ' +
       'undercoat — рекомендуемая подложка (цвет грунта: «undercoat», «primer», «podkład», «Füller», «грунт», обычно ' +
-      'код оттенка серого вроде «SG03», «G5», «WB5» или слово «light grey»), так, как напечатано; пусто, если не указана.',
+      'код оттенка серого вроде «SG03», «G5», «WB5» или слово «light grey»), так, как напечатано; пусто, если не указана. ' +
+      'white, black — если на фото формула смешивания грунта/подложки из белого и чёрного (компоненты White/Black, ' +
+      '«biały/czarny», «Weiß/Schwarz», «белый/чёрный», в т.ч. с кодом перед названием): количество каждого числом с точкой ' +
+      '(граммы, части или % — как напечатано, в одинаковых единицах; нет компонента — «0»); если такой формулы нет — оба пустые; компоненты грунта в layers не включай.',
     schema: {
       type: 'object',
       properties: {
@@ -933,9 +936,11 @@ const RECOGNIZE = {
           },
         },
         undercoat: { type: 'string' },
+        white: { type: 'string' },
+        black: { type: 'string' },
         confident: { type: 'boolean' },
       },
-      required: ['layers', 'undercoat', 'confident'],
+      required: ['layers', 'undercoat', 'white', 'black', 'confident'],
       additionalProperties: false,
     },
     // несколько фото одной краски (слои на разных распечатках)
@@ -948,11 +953,14 @@ const RECOGNIZE = {
       '(«undercoat», «primer», «podkład», «Füller», «грунт», «SG», «value shade») и верни undercoat так, как напечатано или ' +
       'написано: обычно код оттенка серого вроде «SG03», «G5», «WB5», «VS4» или слово («light grey», «jasnoszary», ' +
       '«белый»); если указано несколько вариантов для одного цвета — через « / » в том порядке, как на фото. ' +
-      'Пусто, если на фото подложки нет. confident = false, если код читается неуверенно.',
+      'Пусто, если на фото подложки нет. confident = false, если код читается неуверенно. ' +
+      'white, black — если на фото формула смешивания грунта/подложки из белого и чёрного (компоненты White/Black, ' +
+      '«biały/czarny», «Weiß/Schwarz», «белый/чёрный», в т.ч. с кодом перед названием): количество каждого числом с точкой ' +
+      '(граммы, части или % — как напечатано, в одинаковых единицах; нет компонента — «0»); если такой формулы нет — оба пустые. ',
     schema: {
       type: 'object',
-      properties: { undercoat: { type: 'string' }, confident: { type: 'boolean' } },
-      required: ['undercoat', 'confident'],
+      properties: { undercoat: { type: 'string' }, white: { type: 'string' }, black: { type: 'string' }, confident: { type: 'boolean' } },
+      required: ['undercoat', 'white', 'black', 'confident'],
       additionalProperties: false,
     },
     maxImages: 2,
@@ -1615,7 +1623,7 @@ const routes = {
             lines: Array.isArray(l.lines) ? l.lines : [],
           }))
       }
-      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.layers?.length : kind === 'undercoat' ? out.undercoat : out.value
+      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.layers?.length : kind === 'undercoat' ? out.undercoat || out.white || out.black : out.value
       log(`распознавание ${kind}: ${u.login} → ${read ? 'прочитано' : '—'}`)
       return out
     } catch (e) {

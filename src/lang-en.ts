@@ -44,7 +44,7 @@ export const en: Record<string, string> = {
   'order.colorPh': 'Silver metallic',
   'order.paintCode': 'Paint code',
   'order.undercoat': 'Undercoat (primer shade)',
-  'order.undercoatPh': 'SG03 / G5 / light grey',
+  'order.undercoatPh': 'P3 / SG03 / light grey',
   'order.formula1': 'Paint formula — layer 1 (base)',
   'order.formula2': 'Formula — layer 2 (pearl/effect)',
   'order.formulaPh': 'Component - amount, g\ne.g.: Q012 - 412.5 g\nQ160 - 38.2 g',

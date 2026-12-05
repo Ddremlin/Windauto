@@ -44,7 +44,7 @@ export const uk: Record<string, string> = {
   'order.colorPh': 'Сріблястий металік',
   'order.paintCode': 'Код фарби',
   'order.undercoat': 'Підкладка (колір ґрунту)',
-  'order.undercoatPh': 'SG03 / G5 / світло-сірий',
+  'order.undercoatPh': 'P3 / SG03 / світло-сірий',
   'order.formula1': 'Формула фарби — шар 1 (база)',
   'order.formula2': 'Формула — шар 2 (перламутр/ефект)',
   'order.formulaPh': 'Компонент - кількість, г\nнапр.: Q012 - 412.5 g\nQ160 - 38.2 g',

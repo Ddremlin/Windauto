@@ -92,3 +92,27 @@ export function placeLayers(
 
 /** Сколько компонентов в тексте формулы (строки «код - граммы») */
 export const countComponents = (text: string) => text.split('\n').filter((l) => / - .* g$/.test(l)).length
+
+/**
+ * Оттенок подложки по смеси белого и чёрного грунта: доля чёрного 0 → P1, ⅓ → P2 (белого ~2x, чёрного ~x),
+ * ½ → P3 (поровну), ⅔ → P4 (чёрного ~2x), 1 → P5; берётся ближайший. Нет чисел или оба ноль — пусто.
+ */
+export function primerShade(white: unknown, black: unknown): string {
+  const w = Number(normalizeGrams(String(white ?? '')) || NaN)
+  const b = Number(normalizeGrams(String(black ?? '')) || NaN)
+  const wv = Number.isFinite(w) ? w : 0
+  const bv = Number.isFinite(b) ? b : 0
+  if (!(Number.isFinite(w) || Number.isFinite(b)) || wv + bv <= 0) return ''
+  const f = bv / (wv + bv)
+  const steps = [0, 1 / 3, 1 / 2, 2 / 3, 1]
+  let best = 0
+  steps.forEach((s, i) => {
+    if (Math.abs(f - s) < Math.abs(f - steps[best])) best = i
+  })
+  return `P${best + 1}`
+}
+
+/** Подложка из ответа распознавания: смесь белого/чёрного → P1…P5, иначе код как напечатан */
+export function undercoatOf(r: { undercoat?: unknown; white?: unknown; black?: unknown }): string {
+  return primerShade(r.white, r.black) || (typeof r.undercoat === 'string' ? r.undercoat.trim() : '')
+}

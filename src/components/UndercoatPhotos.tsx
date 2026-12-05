@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { undercoatOf } from '../formula'
 import { deletePhotos, getPhoto } from '../photos'
 import { useT } from '../settingsHooks'
 import { UNDERCOAT_MAX_PHOTOS, canRecognize, isConnected, recognize } from '../sync'
@@ -29,7 +30,7 @@ export default function UndercoatPhotos({ ids, undercoat, onPhotos, onRead }: Pr
       const blobs = (await Promise.all(photoIds.slice(-UNDERCOAT_MAX_PHOTOS).map(getPhoto))).filter((b): b is Blob => !!b)
       if (!blobs.length) throw new Error(t('scan.fail'))
       const r = await recognize('undercoat', blobs)
-      const next = typeof r.undercoat === 'string' ? r.undercoat.trim() : ''
+      const next = undercoatOf(r)
       if (!next) return setMessage({ ok: false, text: t('undercoat.notFound') })
       const cur = undercoat.trim()
       // уже заполненное поле заменяем только с согласия
