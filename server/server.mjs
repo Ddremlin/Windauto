@@ -646,7 +646,7 @@ const noteNumber = (o, number) => {
 const TEXT_FIELDS = ['number', 'status', 'plate', 'plateCountry', 'vin', 'make', 'model', 'year', 'mileage', 'color', 'paintCode',
   'paintFormula', 'paintNotes', 'bodyType', 'client', 'phone', 'email', 'notes', 'assignee', 'dueDate']
 const OBJECT_FIELDS = ['elements', 'signatures', 'intake', 'consent', 'booking', 'walkaround', 'walkaroundAfter', 'clientRating', '_ft']
-const ARRAY_FIELDS = ['reminders', 'extras']
+const ARRAY_FIELDS = ['reminders', 'extras', 'paintFormulaPhotos']
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 /** Текст ошибки или '' */
 function badOrder(d) {
@@ -886,6 +886,33 @@ const RECOGNIZE = {
         confident: { type: 'boolean' },
       },
       required: ['plate', 'vin', 'make', 'model', 'year', 'owner', 'confident'],
+      additionalProperties: false,
+    },
+  },
+  formula: {
+    prompt:
+      'На фото — формула автоэмали: распечатка или экран весов/программы подбора цвета, этикетка банки. ' +
+      'Выпиши компоненты по порядку сверху вниз: code — код компонента так, как он напечатан (обычно буква Q и цифры, ' +
+      'напр. «Q012», без пробелов внутри кода); grams — количество этого компонента в граммах числом, с точкой ' +
+      'вместо запятой, как напечатано (напр. «412.5»). Если у строки есть и количество компонента, и накопительный ' +
+      '(суммарный) вес — бери количество самого компонента, не накопительный. Итоговую сумму, разбавитель для ' +
+      'распыления, код цвета и прочий текст в список не включай. Строку, которую не прочитать надёжно, пропусти ' +
+      'и поставь confident = false. Если формулы на фото нет — пустой список.',
+    schema: {
+      type: 'object',
+      properties: {
+        lines: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { code: { type: 'string' }, grams: { type: 'string' } },
+            required: ['code', 'grams'],
+            additionalProperties: false,
+          },
+        },
+        confident: { type: 'boolean' },
+      },
+      required: ['lines', 'confident'],
       additionalProperties: false,
     },
   },
@@ -1522,18 +1549,19 @@ const routes = {
     return { ok: true }
   },
 
-  // фото (JPEG base64) → VIN или номер
+  // фото (JPEG base64) → VIN, номер, техпаспорт или формула краски
   'POST /api/recognize': async (req, url) => {
     const u = auth(req, url)
     proOnly(u)
     if (!ai) throw new HttpError(503, 'Распознавание не настроено на сервере (нет ANTHROPIC_API_KEY)')
     aiLimit(u)
     const { kind, image } = JSON.parse((await readBody(req, MAX_RECOGNIZE)).toString('utf8') || '{}')
-    if (!Object.hasOwn(RECOGNIZE, kind)) throw new HttpError(400, 'kind: vin, plate или doc')
+    if (!Object.hasOwn(RECOGNIZE, kind)) throw new HttpError(400, 'kind: vin, plate, doc или formula')
     if (typeof image !== 'string' || !image) throw new HttpError(400, 'Нет фото')
     try {
       const out = await recognize(kind, image)
-      log(`распознавание ${kind}: ${u.login} → ${(kind === 'doc' ? out.vin || out.plate : out.value) ? 'прочитано' : '—'}`)
+      const read = kind === 'doc' ? out.vin || out.plate : kind === 'formula' ? out.lines?.length : out.value
+      log(`распознавание ${kind}: ${u.login} → ${read ? 'прочитано' : '—'}`)
       return out
     } catch (e) {
       if (e instanceof HttpError) throw e

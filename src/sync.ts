@@ -7,6 +7,7 @@ import { deleteVideos, getLocalVideo, markRemoteVideoSource, orderVideoIds, vide
 import { applyRemoteShared, getSettings, hasShared, onSharedChange, pickShared, resetShared, setSharedStamp, type SharedSettings } from './settingsStore'
 import { makeT } from './i18n'
 import { UPDATE_SERVER, isNative, openExternal } from './native'
+import type { FormulaLine } from './formula'
 import { mergeOrders } from './merge'
 import { getOrders, migrate, onLocalChange, removeOrder, replaceAllOrders, setServerNumbering, upsertOrder } from './storage'
 import type { Order } from './types'
@@ -679,7 +680,7 @@ export async function totpDisable(password: string, code: string) {
 }
 
 // --- распознавание VIN / номера / техпаспорта по фото (на сервере, через Claude) ---
-export type ScanKind = 'vin' | 'plate' | 'doc'
+export type ScanKind = 'vin' | 'plate' | 'doc' | 'formula'
 
 export interface Recognized {
   value: string
@@ -688,6 +689,11 @@ export interface Recognized {
 }
 
 // техпаспорт (dowód rejestracyjny): пустая строка — поле не прочитано
+export interface RecognizedFormula {
+  lines: FormulaLine[]
+  confident: boolean
+}
+
 export interface RecognizedDoc {
   plate: string
   vin: string
@@ -768,8 +774,9 @@ async function toJpegBase64(file: Blob, maxSide = 1600): Promise<string> {
 
 export async function recognize(kind: 'vin' | 'plate', file: Blob): Promise<Recognized>
 export async function recognize(kind: 'doc', file: Blob): Promise<RecognizedDoc>
-export async function recognize(kind: ScanKind, file: Blob): Promise<Recognized | RecognizedDoc> {
-  const image = await toJpegBase64(file, kind === 'doc' ? 2000 : 1600)
+export async function recognize(kind: 'formula', file: Blob): Promise<RecognizedFormula>
+export async function recognize(kind: ScanKind, file: Blob): Promise<Recognized | RecognizedDoc | RecognizedFormula> {
+  const image = await toJpegBase64(file, kind === 'doc' || kind === 'formula' ? 2000 : 1600)
   return api('/api/recognize', { method: 'POST', body: JSON.stringify({ kind, image }) })
 }
 

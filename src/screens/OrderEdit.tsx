@@ -11,6 +11,7 @@ import { clientKey, clientPath, isRisky, profileOf } from '../clients'
 import Combo from '../components/Combo'
 import ElementSheet from '../components/ElementSheet'
 import Field from '../components/Field'
+import FormulaPhotos from '../components/FormulaPhotos'
 import { ConsentBlock, ContactActions, ExtrasPanel, HistoryPanel, IntakePanel, ReadyNotice, SignaturesPanel, TotalsView } from '../components/OrderPanels'
 import { PhotoStrip } from '../components/Photos'
 import { PlateInput } from '../components/Plate'
@@ -39,7 +40,7 @@ interface Props {
 
 const hasContent = (o: Order) =>
   Boolean(
-    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.extras?.length || o.assignee || o.dueDate || o.booking ||
+    o.plate || o.vin || o.make || o.model || o.client || o.phone || o.email || o.notes || o.paintNotes || o.paintFormula || o.paintFormulaPhotos?.length || o.extras?.length || o.assignee || o.dueDate || o.booking ||
       Object.keys(o.elements).length || Object.keys(o.signatures).length || o.intake.items.length || o.intake.fuel !== undefined,
   )
 
@@ -65,13 +66,23 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
     listStaff().then((list) => setStaff(list.map((u) => u.name || u.login)))
   }, [sync.connected])
 
+  // последняя версия заказа — для правок, которые приходят после ожидания (распознавание фото формулы):
+  // order из замыкания к тому времени устаревает, и правка затёрла бы добавленное за это время
+  const latest = useRef(order)
+  useEffect(() => {
+    latest.current = order
+  }, [order])
+
   const update = (patch: Partial<Order>) => {
-    const next = stamp(order, patch)
+    const base = latest.current.updatedAt > order.updatedAt ? latest.current : order
+    let next = stamp(base, patch)
     setOrder(next)
     if (hasContent(next)) {
       const saved = onSave(next)
-      if (saved) setOrder(saved)
+      if (saved) next = saved
+      setOrder(next)
     }
+    latest.current = next
   }
 
   const setElement = (id: string, v: ElementWork | undefined) => {
@@ -325,6 +336,12 @@ export default function OrderEdit({ initial, onSave, onDelete, onBack }: Props) 
               onChange={(e) => update({ paintFormula: e.target.value })}
             />
           </label>
+          <FormulaPhotos
+            ids={order.paintFormulaPhotos ?? []}
+            text={order.paintFormula}
+            onPhotos={(ids) => update({ paintFormulaPhotos: ids.length ? ids : undefined })}
+            onText={(paintFormula) => update({ paintFormula })}
+          />
           <label className="field wide formula">
             <span className="field-label">{t('order.paintNotes')}</span>
             <textarea

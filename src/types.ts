@@ -141,6 +141,8 @@ export interface Order {
   color: string
   paintCode: string
   paintFormula: string
+  // фото формулы (распечатка весов, этикетка) — по ним заполняется paintFormula
+  paintFormulaPhotos?: string[]
   paintNotes: string
   bodyType: BodyType
   client: string
