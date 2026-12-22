@@ -85,14 +85,15 @@ ${error ? `<p class="error">${esc(error)}</p>` : ''}
 const op = () => ({
   name: process.env.OPERATOR_NAME || '[название / имя оператора]',
   address: process.env.OPERATOR_ADDRESS || '[адрес]',
-  nip: process.env.OPERATOR_NIP || '[NIP]',
+  // без NIP (оператор не зарегистрирован как фирма) он не упоминается, фактуры VAT не обещаем
+  nip: (process.env.OPERATOR_NIP || '').trim(),
   email: process.env.OPERATOR_EMAIL || '[email для связи]',
 })
 
 const LEGAL = {
   privacy: {
     pl: (o) => ['Polityka prywatności', `
-<p>Administratorem danych konta (adres e-mail, imię, nazwa firmy) jest ${esc(o.name)}, ${esc(o.address)}, NIP ${esc(o.nip)}, kontakt: ${esc(o.email)}.</p>
+<p>Administratorem danych konta (adres e-mail, imię, nazwa firmy) jest ${esc(o.name)}, ${esc(o.address)}${o.nip ? `, NIP ${esc(o.nip)}` : ''}, kontakt: ${esc(o.email)}.</p>
 <h2>Dane klientów warsztatu</h2>
 <p>Dane wprowadzane przez firmę korzystającą z Windauto (dane klientów, pojazdów, zdjęcia, podpisy) przetwarzamy wyłącznie w jej imieniu, jako podmiot przetwarzający (art. 28 RODO). Administratorem tych danych jest firma, która je wprowadziła.</p>
 <h2>Cel i podstawa</h2>
@@ -105,7 +106,7 @@ const LEGAL = {
 <h2>Twoje prawa</h2>
 <p>Masz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia oraz wniesienia skargi do Prezesa UODO. Napisz do nas: ${esc(o.email)}.</p>`],
     ru: (o) => ['Политика конфиденциальности', `
-<p>Оператор данных аккаунта (email, имя, название компании) — ${esc(o.name)}, ${esc(o.address)}, NIP ${esc(o.nip)}, связь: ${esc(o.email)}.</p>
+<p>Оператор данных аккаунта (email, имя, название компании) — ${esc(o.name)}, ${esc(o.address)}${o.nip ? `, NIP ${esc(o.nip)}` : ''}, связь: ${esc(o.email)}.</p>
 <h2>Данные клиентов сервиса</h2>
 <p>Данные, которые вносит компания, пользующаяся Windauto (клиенты, автомобили, фото, подписи), мы обрабатываем только по её поручению (ст. 28 RODO/GDPR). Распорядитель этих данных — компания, которая их внесла.</p>
 <h2>Цель и основание</h2>
@@ -120,12 +121,12 @@ const LEGAL = {
   },
   terms: {
     pl: (o) => ['Regulamin', `
-<p>Usługę Windauto świadczy ${esc(o.name)}, ${esc(o.address)}, NIP ${esc(o.nip)}, kontakt: ${esc(o.email)}.</p>
+<p>Usługę Windauto świadczy ${esc(o.name)}, ${esc(o.address)}${o.nip ? `, NIP ${esc(o.nip)}` : ''}, kontakt: ${esc(o.email)}.</p>
 <h2>Usługa</h2>
 <p>Windauto to aplikacja do przyjmowania samochodów do naprawy: protokoły przyjęcia, zdjęcia, podpisy, wspólna baza zleceń dla pracowników firmy.</p>
 <h2>Plany i płatności</h2>
 <p>Plan bezpłatny obejmuje zlecenia, dokumenty, do 2 pracowników i 1 GB na zdjęcia na serwerze. Plan Pro dodaje m.in. rozpoznawanie AI (do 500 wywołań miesięcznie), wideo, 50 GB miejsca, nieograniczoną liczbę pracowników, logo w dokumentach i eksport. Aktualny zakres i ceny są podane w aplikacji (Menu → Plan).</p>
-<p>Nowa firma otrzymuje 14 dni Pro za darmo, bez podawania karty; potem przechodzi na plan bezpłatny, chyba że wykupi Pro. Pro jest subskrypcją miesięczną lub roczną, płatną z góry kartą lub BLIK przez Stripe, odnawianą automatycznie. Subskrypcję można anulować w każdej chwili (Menu → Plan → Zarządzaj subskrypcją) — Pro działa do końca opłaconego okresu, opłata za rozpoczęty okres nie jest zwracana. Faktury VAT wystawiamy na dane i NIP podane przy płatności. O zmianie cen poinformujemy z co najmniej 30-dniowym wyprzedzeniem; nowa cena obowiązuje od kolejnego okresu.</p>
+<p>Nowa firma otrzymuje 14 dni Pro za darmo, bez podawania karty; potem przechodzi na plan bezpłatny, chyba że wykupi Pro. Pro jest subskrypcją miesięczną lub roczną, płatną z góry kartą lub BLIK przez Stripe, odnawianą automatycznie. Subskrypcję można anulować w każdej chwili (Menu → Plan → Zarządzaj subskrypcją) — Pro działa do końca opłaconego okresu, opłata za rozpoczęty okres nie jest zwracana.${o.nip ? ' Faktury VAT wystawiamy na dane i NIP podane przy płatności.' : ''} O zmianie cen poinformujemy z co najmniej 30-dniowym wyprzedzeniem; nowa cena obowiązuje od kolejnego okresu.</p>
 <p>W planie bezpłatnym zdjęcia firmy, do której nikt nie logował się przez 6 miesięcy, mogą zostać usunięte z serwera po wcześniejszym powiadomieniu e-mailem; zlecenia pozostają.</p>
 <h2>Konto</h2>
 <p>Konto firmy zakłada osoba uprawniona do działania w jej imieniu. Właściciel konta odpowiada za dodanych pracowników i za dane wprowadzone do aplikacji, w tym za podstawę prawną przetwarzania danych swoich klientów.</p>
@@ -135,12 +136,12 @@ const LEGAL = {
 <h2>Rezygnacja</h2>
 <p>Właściciel może w każdej chwili usunąć firmę w ustawieniach aplikacji — wszystkie dane zostaną usunięte.</p>`],
     ru: (o) => ['Условия использования', `
-<p>Сервис Windauto предоставляет ${esc(o.name)}, ${esc(o.address)}, NIP ${esc(o.nip)}, связь: ${esc(o.email)}.</p>
+<p>Сервис Windauto предоставляет ${esc(o.name)}, ${esc(o.address)}${o.nip ? `, NIP ${esc(o.nip)}` : ''}, связь: ${esc(o.email)}.</p>
 <h2>Сервис</h2>
 <p>Windauto — приложение для приёмки автомобилей в ремонт: листы приёмки, фото, подписи, общая база заказов для сотрудников компании.</p>
 <h2>Тарифы и оплата</h2>
 <p>Бесплатный тариф: заказы, документы, до 2 сотрудников и 1 ГБ для фото на сервере. Pro добавляет, в частности, распознавание ИИ (до 500 вызовов в месяц), видео, 50 ГБ места, сотрудников без ограничения, логотип в документах и выгрузку. Актуальный состав и цены — в приложении (Меню → Тариф).</p>
-<p>Новая компания получает 14 дней Pro бесплатно, без карты; затем переходит на бесплатный тариф, если не оформит Pro. Pro — подписка на месяц или год с оплатой вперёд картой или BLIK через Stripe, продлевается автоматически. Отменить можно в любой момент (Меню → Тариф → Управлять подпиской): Pro действует до конца оплаченного периода, плата за начатый период не возвращается. Фактуры VAT выставляются на данные и NIP, указанные при оплате. Об изменении цен сообщаем минимум за 30 дней; новая цена действует со следующего периода.</p>
+<p>Новая компания получает 14 дней Pro бесплатно, без карты; затем переходит на бесплатный тариф, если не оформит Pro. Pro — подписка на месяц или год с оплатой вперёд картой или BLIK через Stripe, продлевается автоматически. Отменить можно в любой момент (Меню → Тариф → Управлять подпиской): Pro действует до конца оплаченного периода, плата за начатый период не возвращается.${o.nip ? ' Фактуры VAT выставляются на данные и NIP, указанные при оплате.' : ''} Об изменении цен сообщаем минимум за 30 дней; новая цена действует со следующего периода.</p>
 <p>На бесплатном тарифе фото компании, в которую никто не заходил 6 месяцев, могут быть удалены с сервера после предупреждения по email; заказы остаются.</p>
 <h2>Аккаунт</h2>
 <p>Аккаунт компании создаёт человек, уполномоченный действовать от её имени. Владелец аккаунта отвечает за добавленных сотрудников и за внесённые данные, в том числе за законность обработки данных своих клиентов.</p>

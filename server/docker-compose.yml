@@ -69,6 +69,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # веб-версия приложения (npm run build → dist/ сюда)
       - ./web:/srv/web:ro
+      # витрина приложений dmerlinauto.vip (~/myapp/dmerlinauto-site)
+      - ./site:/srv/site:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

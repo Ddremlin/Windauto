@@ -1,3 +1,28 @@
+# Витрина приложений (~/myapp/dmerlinauto-site → rsync в /opt/windauto/site)
+dmerlinauto.vip, www.dmerlinauto.vip {
+	@www host www.dmerlinauto.vip
+	redir @www https://dmerlinauto.vip{uri} permanent
+
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-Via
+	}
+	@html path / /*/ *.html
+	header @html Cache-Control "no-cache"
+	@apk path /downloads/*.apk
+	header @apk Content-Type application/vnd.android.package-archive
+
+	root * /srv/site
+	file_server
+}
+
 {$DOMAIN} {
 	encode gzip
 	header {
